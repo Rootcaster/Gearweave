@@ -83,7 +83,7 @@ class MainWindow(QMainWindow):
     def change_language(self, l):
         if l == language.code(): return
         config.remember(language=l)
-        language.choose(l); translate_qt(QApplication.instance()); n = MainWindow(); n.new_version = self.new_version; n.setGeometry(self.geometry()); n.show(); QApplication.instance().main_window = n; self.close(); self.deleteLater()
+        language.choose(l); translate_qt(QApplication.instance()); n = MainWindow(); n.new_version = self.new_version; n.setGeometry(self.geometry()); n.show(); QApplication.instance().main_window = n; t = self.stop_skin(); t and t.wait(); self.skin_job = None; self.close(); self.deleteLater()
 
     # ----- background work
     def run_job(self, f, completed, wait_page=None, failed=None, can_cancel=False, estimate=None):
@@ -95,7 +95,7 @@ class MainWindow(QMainWindow):
             self.forecast = Estimate(self.history.get(self.time_key, []), initial)
             self.wait_bar.setRange(0, 0)
             self.wait_timer.start()
-        self.set_busy(True); t = Job(f, can_cancel); self.jobs.append(t); t.said.connect(self.l_det.setText); self.b_cancel.setVisible(can_cancel); self.b_cancel.setEnabled(True)
+        self.set_busy(True); t = Job(self.after_skin(f), can_cancel); self.jobs.append(t); t.said.connect(self.l_det.setText); self.b_cancel.setVisible(can_cancel); self.b_cancel.setEnabled(True)
         if wait_page:
             self.wait_job = t
             t.fraction = 0.
@@ -147,9 +147,9 @@ class MainWindow(QMainWindow):
         except OSError as e: self.show_error(txt('Your settings could not be saved.') + '\n\n' + reason(e)); return False
 
     def closeEvent(self, e):
-        if any(t.isRunning() for t in self.jobs):       # close by itself as soon as the work is finished or stopped
+        if self.stop_skin() or any(t.isRunning() for t in self.jobs):       # close by itself as soon as the work is finished or stopped
             self.closing = True; self.cancel(); self.l_info.setText(txt('Gearweave will close as soon as this step is finished.')); self.l_det.setText(txt('Gearweave will close as soon as this step is finished.')); e.ignore(); return
-        if not self.save_or_leave(): self.closing = False; self.l_info.setText(''); e.ignore(); return
+        if not self.save_or_leave(): self.closing = False; self.l_info.setText(''); self.follow_skin(); e.ignore(); return
         e.accept()
 
     # ----- setup
@@ -395,6 +395,7 @@ class MainWindow(QMainWindow):
         self.pan = QVBoxLayout(); self.pan.setSpacing(10); self.panel = QScrollArea(); self.panel.setWidgetResizable(True); self.panel.setWidget(page(self.pan)); self.panel.setMinimumWidth(340); self.panel.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.b_undo, self.b_redo = make_button('Undo', self.undo), make_button('Redo', self.redo)
         self.b_references = make_button('Colour codes', lambda: self.show_textures(False), help_text='One plain colour per part, to tell them apart.'); self.b_textures = make_button('Textures', lambda: self.show_textures(True), help_text='The real colours of the game. The skin stays plain, and dyes are not shown.'); [b.setCheckable(True) for b in (self.b_references, self.b_textures)]
+        self.l_skin = label('The skin is being adjusted…', 's', False); self.l_skin.hide(); self.skin_wait = QTimer(self); self.skin_wait.setSingleShot(True); self.skin_wait.setInterval(600); self.skin_wait.timeout.connect(self.follow_skin); self.skins_shown = {}       # {shape: (positions of the fabric, its skin)}
         self.compare_box = QCheckBox(txt('Compare'))
         self.compare_box.setChecked(True)
         self.compare_box.toggled.connect(self.v1.setVisible)
@@ -431,7 +432,7 @@ class MainWindow(QMainWindow):
         canvas.addWidget(self.v1)
         canvas.addWidget(self.v2)
         stage = page(column(row(*views, None, self.compare_box), canvas,
-            row(self.b_references,self.b_textures,None,make_button(txt('Recenter'),lambda: self.turn(0))), gap=10))
+            row(self.b_references,self.b_textures,None,self.l_skin,make_button(txt('Recenter'),lambda: self.turn(0))), gap=10))
         split = QSplitter(Qt.Horizontal)
         split.setChildrenCollapsible(False)
         split.addWidget(self.options)
@@ -448,7 +449,7 @@ class MainWindow(QMainWindow):
     def show_outfit(self, p, message=None):
         self.search.clear()
         self.panel.verticalScrollBar().setValue(0)
-        self.p = p; self.sel = None; self.textured = False; self.b_references.setChecked(True); self.b_textures.setChecked(False); self.tool = None; self.tmp = None; self.hidden_items = set(); self.marked = None; self.stroke = None; self.v2.point = None; self.v2.brush = None; self.setWindowTitle('Gearweave · ' + p.pack.title)
+        self.skins_shown = {}; self.p = p; self.sel = None; self.textured = False; self.b_references.setChecked(True); self.b_textures.setChecked(False); self.tool = None; self.tmp = None; self.hidden_items = set(); self.marked = None; self.stroke = None; self.v2.point = None; self.v2.brush = None; self.setWindowTitle('Gearweave · ' + p.pack.title)
         for c, l, names in ((self.c_shape, self.l_shape, p.chests()), (self.c_legs_shown, self.l_legs, p.shown_legs())): c.blockSignals(True); c.clear(); c.addItems(menu_order(names)); c.setVisible(len(names) > 1); l.setVisible(len(names) > 1); c.blockSignals(False)
         self.project_name.setText(self.fontMetrics().elidedText(p.pack.title, Qt.ElideRight, 230))
         self.project_name.setToolTip(p.pack.title)
@@ -511,8 +512,8 @@ class MainWindow(QMainWindow):
             self.update_pieces()
             self.draw()
             self.mode(keep=True)
-            self.save_project()
-        def replay(d): X = p.state(f); self._skin(X, f); return X       # the skin takes a moment too: not in the window
+            self.save_project(); self.computed = p, f; self.follow_skin()       # the skin takes several seconds: it follows
+        def replay(d): X = p.state(f); p.T.target(f); return X
         self.run_job(replay, completed)
     def render_items(self, X, source=False, selected=None):
         T = self.p.T; r = []; cl = []; c = T.src_view if source else T.target(self.shape_name())[0]
@@ -522,12 +523,37 @@ class MainWindow(QMainWindow):
             if not source and self.stroke and self.stroke.get('gone') is not None and self.stroke['id'] == p.id: seen = seen & ~self.stroke['gone']
             N = geo.normals_of(P, p.T, p.fabric.w); alpha = 0. if p.id in self.hidden_items else 1.; r.append(renderer.RenderItem(P, p.T[seen & ~mark], N, (.62, .62, .62) if self.textured else COLOURS[i % len(COLOURS)], None, alpha, p.id == selected, p.double, p.UV if t else None, t)); cl.append(p.id)
             if mark.any(): r.append(renderer.RenderItem(P, p.T[mark], N, (.95, .16, .22), None, alpha, False, True)); cl.append(p.id)
-        P, F = (c['P'], c['T']) if source else self._skin(X); r.append(renderer.RenderItem(P, F, geo.normals_of(P, F, geo.weld_vertices(P)), SKIN)); return r, cl + ['skin']
-    def _skin(self, X, shape_name=None):
-        """Skin of the result, as in the created pack. Not recomputed while a slider moves."""
-        k = (self.p, shape_name or self.shape_name()); old = getattr(self, 'skin_shown', None)
-        if old and old[0] == k and (old[1] is X or X is self.tmp): return old[2]
-        r = project.skin_view(self.p, k[1], X); self.skin_shown = k, X, r; return r
+        P, F = (c['P'], c['T']) if source else self._skin(); r.append(renderer.RenderItem(P, F, geo.normals_of(P, F, geo.weld_vertices(P)), SKIN)); return r, cl + ['skin']
+    # ----- the skin follows the fabric
+    skin_job = computed = None       # computation under way; outfit and shape of self.X
+    def _skin(self):
+        """Last known skin of this shape, as in the created pack; the plain body until it is known."""
+        r = self.skins_shown.get(self.shape_name())
+        if r: return r[1]
+        c = self.p.T.target(self.shape_name())[0]; return c['P'], c['T']
+    def follow_skin(self):
+        """Bring the skin up to date without holding back the window. Any other work stops it, and it starts again after a short rest."""
+        if not self.p or self.closing or self.pages.currentWidget() is not self.p_outfit or not self.computed or self.computed[0] is not self.p: self.l_skin.hide(); return       # nothing on screen yet: refresh() calls again
+        f, X = self.shape_name(), self.X; r = self.skins_shown.get(f)
+        if self.busy or self.skin_job or self.stroke or self.computed[1] != f or self.skin_later.isActive(): self.skin_wait.start(); return
+        if r and r[0] is X: self.l_skin.hide(); return
+        p, s = self.p, self.p.frozen(); self.l_skin.show(); t = self.skin_job = Job(lambda d: geo.interruptible(d.tick, lambda: project.skin_view(s, f, X)), True)
+        def ended(skin=None):
+            self.skin_job = None
+            if self.closing: self.jobs or self.close(); return
+            if skin and p is self.p: self.skins_shown[f] = X, skin; self.draw()
+            self.follow_skin()
+        def failed(m, d):
+            if p is self.p: self.skins_shown[f] = X, self._skin()       # not again for this state
+            ended(); self.show_error(m, d)
+        t.completed.connect(ended); t.stopped.connect(ended); t.failed.connect(failed); self._guard = getattr(self, '_guard', [])[-6:] + [t]; t.start()
+    def stop_skin(self):
+        """Give way to other work. Returns what must be over before it starts: both use the same outfit."""
+        if self.skin_job: self.skin_job.cancelled = True; self.skin_wait.start()
+        return self.skin_job
+    def after_skin(self, f):
+        """The same work, once the skin has stopped."""
+        t = self.stop_skin(); return (lambda d: (t.wait(), f(d))[1]) if t else f
     def draw(self):
         if not self.p: return
         X = self.tmp or self.X
@@ -727,7 +753,7 @@ class MainWindow(QMainWindow):
         self.all_back.setEnabled(any(not self.p.faces(p).all() for p in self.p.T.part_list))
     def keep_pieces(self, id, g, on):
         if self.busy: return self.update_pieces()
-        o = dict(tool='remove', ids=[id], pieces=list(g), **(dict(back=True) if on else {})); self.p.add_edit(o); self.marked = None; self.v2.point = None; self.tmp = None; self.l_info.setText(txt('Done: {edits}. Undo takes you back.', edits=tools.describe(o, self.p.part_names)))
+        self.stop_skin(); o = dict(tool='remove', ids=[id], pieces=list(g), **(dict(back=True) if on else {})); self.p.add_edit(o); self.marked = None; self.v2.point = None; self.tmp = None; self.l_info.setText(txt('Done: {edits}. Undo takes you back.', edits=tools.describe(o, self.p.part_names)))
         self.save_project(); self.update_pieces(); self.draw(); self.skin_later.start()       # gone at once; the skin below takes several seconds: once, after the last box
     def _skin_after_boxes(self):
         if not self.p or self.pages.currentWidget() is not self.p_outfit: return
@@ -838,7 +864,7 @@ class MainWindow(QMainWindow):
         def completed(Y):
             if self.card is card and self.tool == o: self.tmp = Y; self.draw(); self.l_info.setText(txt('Preview. Click Apply to keep this change.'))
         self.set_busy(True)
-        t = Job(lambda d: tools.apply_edit(T, f, X, g))
+        t = Job(self.after_skin(lambda d: tools.apply_edit(T, f, X, g)))
         self.jobs.append(t)
         t.completed.connect(lambda r: self._finished(t) or completed(r)); t.failed.connect(lambda m, d: self._finished(t) or self.show_error(m, d)); self._guard = getattr(self, '_guard', [])[-6:] + [t]; t.start()
     brush_size, brush_strength, brush_mirror = 3., 50., False       # kept from one stroke to the next
@@ -853,7 +879,7 @@ class MainWindow(QMainWindow):
         """Eraser: the triangles under the brush disappear at once; the skin comes back when the button is released."""
         if not is_last:
             id, v, P = spot; p = self.p.T.component(id)
-            if self.stroke is None: self.stroke = dict(id=id, vertex=v, gone=np.zeros(len(p.T), bool), middle=self.X[id][p.T].mean(1))
+            if self.stroke is None: self.stop_skin(); self.stroke = dict(id=id, vertex=v, gone=np.zeros(len(p.T), bool), middle=self.X[id][p.T].mean(1))
             for m in ([1, -1] if self.inputs['mirror'].isChecked() else [1]): self.stroke['gone'] |= np.linalg.norm(self.stroke['middle'] - P * [m, 1, 1], axis=1) < self.inputs['r'].value() / 100
             self.draw(); return
         s, self.stroke = self.stroke, None
@@ -866,7 +892,7 @@ class MainWindow(QMainWindow):
         if self.tool == 'erase': return self.rub_out(spot, is_last)
         if not is_last:
             id, v, P = spot; p = self.p.T.component(id); X = self.X[id]; r = self.inputs['r'].value() / 100
-            if self.stroke is None: self.stroke = dict(id=id, vertex=v, last=P, left=np.ones(len(X)), rounds=tools.rub_rounds(p, X, r), seams=tools.seam_points(self.p.T, id), limit=round(.15 * r, 5)); amount = 1.
+            if self.stroke is None: self.stop_skin(); self.stroke = dict(id=id, vertex=v, last=P, left=np.ones(len(X)), rounds=tools.rub_rounds(p, X, r), seams=tools.seam_points(self.p.T, id), limit=round(.15 * r, 5)); amount = 1.
             else: amount = float(np.linalg.norm(P - self.stroke['last'])) / (.5 * r)
             s = self.stroke
             if amount < .1: return
@@ -881,7 +907,7 @@ class MainWindow(QMainWindow):
         if len(k): self.sel = (s['id'], s['vertex']); self.do_edit(dict(tool='smooth_brush', ids=[s['id']], where_at=k.tolist(), weight=np.round(s['weight'][k], 3).tolist(), rounds=s['rounds'], limit=s['limit']))
     def drag_fabric(self, grabbing, dep, is_last):
         if self.busy or 'r' not in self.inputs: return
-        id, v, P = grabbing; r = self.inputs['r'].value() / 100; X = self.X[id]; dep = np.asarray(dep); ds = np.zeros_like(X)
+        self.stop_skin(); id, v, P = grabbing; r = self.inputs['r'].value() / 100; X = self.X[id]; dep = np.asarray(dep); ds = np.zeros_like(X)
         for m in ([1, -1] if self.inputs['mirror'].isChecked() else [1]): u = np.clip(np.linalg.norm(X - P * [m, 1, 1], axis=1) / r, 0, 1); ds += ((1 - u * u) ** 2)[:, None] * dep * [m, 1, 1]
         if not is_last: self.tmp = dict(self.X); self.tmp[id] = X + ds; self.draw(); return
         k = np.flatnonzero(np.abs(ds).max(1) > 1e-5)

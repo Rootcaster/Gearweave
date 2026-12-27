@@ -97,6 +97,7 @@ TEXTS = {
     'Your changes could not be saved.': ('Tes modifications n’ont pas pu être enregistrées.', 'Deine Änderungen konnten nicht gespeichert werden.'),
     'Nothing is lost as long as this window stays open. Once the problem is solved, click “Save again”.': ('Rien n’est perdu tant que cette fenêtre reste ouverte. Une fois le problème réglé, clique sur « Réessayer ».', 'Solange dieses Fenster offen bleibt, geht nichts verloren. Klicke auf „Erneut speichern“, sobald das Problem behoben ist.'),
     'If you leave now, the changes made since the last save are lost.': ('Si tu quittes maintenant, les modifications faites depuis le dernier enregistrement sont perdues.', 'Wenn du jetzt gehst, gehen die Änderungen seit dem letzten Speichern verloren.'),
+    'The skin is being adjusted…': ('La peau s’ajuste…', 'Die Haut wird angepasst…'),
     'Save again': ('Réessayer', 'Erneut speichern'),
     'Leave without saving': ('Quitter sans enregistrer', 'Ohne Speichern verlassen'),
     'Stay here': ('Rester ici', 'Hier bleiben'),

@@ -1,7 +1,16 @@
 """NumPy geometry: neighbours, welding, smoothing, signed distances."""
+import threading
 import numpy as np
 from concurrent.futures import ThreadPoolExecutor
-_run = ThreadPoolExecutor(6)
+_run = ThreadPoolExecutor(6); _here = threading.local()
+
+
+def interruptible(tick, f):
+    """f(), with tick() called often from this thread: it raises an exception to stop there. The results are the same."""
+    _here.tick = tick
+    try: return f()
+    finally: del _here.tick
+def _pause(): getattr(_here, 'tick', int)()
 
 
 def blocks(n, step): return [slice(i, min(i + step, n)) for i in range(0, n, step)]
@@ -14,7 +23,7 @@ def par(f, n, step=1500):
 
 
 def d2(A, B):
-    A = np.asarray(A, np.float32); B = np.asarray(B, np.float32)
+    _pause(); A = np.asarray(A, np.float32); B = np.asarray(B, np.float32)
     return np.maximum((A * A).sum(1)[:, None] + (B * B).sum(1)[None] - 2 * A @ B.T, 0)
 
 
@@ -39,6 +48,7 @@ class Grid:
 
     def closest(self, Q, allow=None):
         """Index of the nearest point (-1 if none) and distance. allow(i, j) -> mask of permitted pairs."""
+        _pause()
         Q = np.asarray(Q, float)
         if not self.last and len(Q) > 200 and len(self.P) > 200:      # first very close: a point found within h/4, then h/2, is necessarily the nearest
             if self.finer is None:
@@ -65,7 +75,8 @@ class Grid:
                     m = allow(i, j); i, j, d = i[m], j[m], d[m]
                     if not len(i): continue
                 first = np.flatnonzero(np.r_[True, i[1:] != i[:-1]]); low = np.minimum.reduceat(d, first); k = np.flatnonzero(d == np.repeat(low, np.diff(np.r_[first, len(i)]))); k = k[np.r_[True, i[k][1:] != i[k][:-1]]]; idx[i[k]] = j[k]; best[i[k]] = d[k]
-        list(_run.map(f, blocks(len(Q), 1500))); return idx, np.where(idx < 0, np.inf, np.sqrt(best))
+        for _ in _run.map(f, blocks(len(Q), 1500)): _pause()
+        return idx, np.where(idx < 0, np.inf, np.sqrt(best))
 
 
 def normals_of(P, T, entry_path=None):
@@ -203,5 +214,6 @@ def seen_from_outside(p, n, screens, views=60, pixel=.0025, ever_hidden=False):
             e = ((S.centre - c) @ M + R) / Screen.SIDE; i = np.flatnonzero((e >= 0).all(1) & (e < W).all(1)); g = e[i].astype(np.int64); x = S.among(i[low[g[:, 0], g[:, 1]] < S.centre[i] @ d + far - gap]); r = at(x); m = np.flatnonzero(needed[r]); z = np.full(w * w, -np.inf); np.maximum.at(z, r[m], x[m] @ d); hidden |= z[q] > depth + gap       # only the pixels where one of the points falls
         return k[hidden if ever_hidden else ~hidden]
     for g in blocks(len(D), 4):       # four views at a time; those already seen twice are left out of the next ones
+        _pause()
         for k in _run.map(view, D[g]): seen[k] += 1
     return seen > (0 if ever_hidden else 1)

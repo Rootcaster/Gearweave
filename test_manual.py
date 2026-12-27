@@ -183,3 +183,44 @@ class ManualTools(unittest.TestCase):
                 with patch.object(ui.config, 'write_whole', side_effect=PermissionError(errno.EACCES, 'x', str(Path(d) / 'abc.tmp'))):
                     self.assertEqual(ui.config.remember(a=1), dict(ui.config.read_data(), a=1)); said.clear(); self.assertFalse(w.keep_settings(a=1)); self.assertIn(d, said[0]); self.assertNotIn('.tmp', said[0])
                 w.p = None; w.unsaved = ''; w.close()
+
+    def test_stopping_changes_nothing(self):
+        """A computation that can be stopped gives the same result, and does stop."""
+        from gearweave import geo
+        rng = np.random.default_rng(1); g = geo.Grid(rng.random((3000, 3)), .1); Q = rng.random((2500, 3)); calls = []
+        class Stop(Exception): pass
+        def stop(): raise Stop
+        a = g.closest(Q); b = geo.interruptible(lambda: calls.append(1), lambda: g.closest(Q)); self.assertTrue(calls and all(np.array_equal(x, y) for x, y in zip(a, b)))
+        with self.assertRaises(Stop): geo.interruptible(stop, lambda: g.closest(Q))
+        n = len(calls); g.closest(Q); self.assertEqual(len(calls), n)       # nothing is left behind
+
+    @unittest.skipUnless(os.getenv('QT_QPA_PLATFORM')=='offscreen','offscreen Qt')
+    def test_skin_follows_the_fabric(self):
+        """The window is free while the skin is computed; other work stops it, waits for its end, and the last state wins."""
+        from types import SimpleNamespace
+        from gearweave import interface as ui
+        app = ui.QApplication.instance() or ui.application(); running = []; done = []; seen = []; broken = []
+        class Outfit:
+            T = SimpleNamespace(target=lambda f: (dict(P='body', T='faces'), None))
+            def frozen(self): return self
+            def save_project(self): pass
+        def skin_view(p, f, X):
+            if broken: raise KeyError('x')
+            running.append(1)
+            try:
+                for _ in range(40): ui.geo._pause(); ui.time.sleep(.005)
+                done.append(X['n']); return X['n'], 'skin'
+            finally: running.pop()
+        def until(c):
+            end = ui.time.time() + 10
+            while not c(): app.processEvents(); self.assertLess(ui.time.time(), end)
+        with patch.object(ui.project, 'skin_view', skin_view), patch.object(ui.MainWindow, 'draw', lambda w: seen.append(w._skin()[0])), patch.object(ui.MainWindow, 'shape_name', lambda w: 'M'):
+            w = ui.MainWindow(); w.show(); w.go_to(w.p_outfit); w.skin_wait.setInterval(10); w.p = p = Outfit(); w.X = dict(n=1); w.computed = p, 'M'; idle = lambda: not w.skin_job and not w.l_skin.isVisible()
+            self.assertEqual(w._skin()[0], 'body'); w.follow_skin(); until(lambda: running); self.assertFalse(w.busy); self.assertTrue(w.l_skin.isVisible()); until(idle); self.assertEqual((done, seen[-1]), ([1], 1))
+            w.follow_skin(); self.assertIsNone(w.skin_job)       # already up to date
+            w.X = dict(n=2); w.follow_skin(); until(lambda: running); together = []
+            def edited(r): w.X = r; w.draw(); w.follow_skin()
+            w.run_job(lambda d: (together.append(len(running)), dict(n=3))[1], edited); until(lambda: 3 in done); until(idle); self.assertEqual((together, done, seen[-1]), ([0], [1, 3], 3)); self.assertIn(1, seen[-3:])       # the former skin in the meantime
+            said = []; w.show_error = lambda m, d='': said.append(m); broken.append(1); w.X = dict(n=4); w.follow_skin(); until(lambda: said); until(idle); self.assertEqual((len(said), seen[-1]), (1, 3)); broken.clear()       # said once, not again and again
+            w.X = dict(n=5); w.follow_skin(); until(lambda: running); w.go_to(w.p_home); w.stop_skin(); until(idle); self.assertNotIn(5, done)       # another page
+            w.go_to(w.p_outfit); w.follow_skin(); until(lambda: running); self.assertFalse(w.close()); until(lambda: not w.isVisible()); self.assertEqual(running, [])

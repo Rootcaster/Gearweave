@@ -1,5 +1,5 @@
 """Project: conversion, history, saving and export."""
-import functools, hashlib, json, os, re, sys, time, zlib
+import copy, functools, hashlib, json, os, re, sys, time, zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
@@ -138,6 +138,9 @@ class Project:
         """Same, without the pieces that the game hides on the chosen variant of the garment."""
         return self.faces(p) & toggles.visible(p, self.pack.mask(p.place))
     def lightened(self, place): return any(p.place == place and not self.faces(p).all() for p in self.T.part_list)
+    def frozen(self):
+        """The outfit with its edits as they are now, for a computation that goes on while the user makes other ones."""
+        self.__dict__.setdefault('skins_made', {}); r = copy.copy(self); r.edits = list(self.edits); r._faces = {}; return r
     def undo(self):
         if self.pos: self.pos -= 1; return True
     def redo(self):
