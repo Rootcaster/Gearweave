@@ -1,0 +1,28 @@
+name: "A garment converts badly · Un vêtement se convertit mal · Ein Kleidungsstück lässt sich schlecht umwandeln"
+description: "Tell me the name of the garment · Donne-moi le nom du vêtement · Nenn mir das Kleidungsstück"
+title: "[Clothes] "
+labels: [clothes]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **EN** Please give the name of the garment as the game shows it. English, French and German are all fine.
+        **FR** Donne le nom du vêtement tel que le jeu l’affiche. Tu peux écrire en français, en anglais ou en allemand.
+        **DE** Bitte gib den Namen des Kleidungsstücks an, wie ihn das Spiel zeigt. Deutsch, Englisch und Französisch sind in Ordnung.
+  - type: input
+    id: lien
+    attributes: {label: "Garment · Vêtement · Kleidungsstück", placeholder: "Magitek Jacket"}
+    validations: {required: true}
+  - type: textarea
+    id: probleme
+    attributes: {label: "What goes wrong? · Que se passe-t-il ? · Was geht schief?", description: "Error message, screenshot, or the report made by Gearweave · Message d’erreur, capture ou signalement · Fehlermeldung, Screenshot oder Bericht"}
+    validations: {required: true}
+  - type: input
+    id: corps
+    attributes: {label: "Body wanted · Corps voulu · Gewünschter Körper", placeholder: "YAB+ Medium, TBSE, HR3 Beefy…"}
+  - type: input
+    id: version
+    attributes: {label: "Gearweave version"}
+  - type: dropdown
+    id: systeme
+    attributes: {label: "System · Système", options: ["Windows (.exe)", "Linux (AppImage)", "Linux (Flatpak)", "Source"]}

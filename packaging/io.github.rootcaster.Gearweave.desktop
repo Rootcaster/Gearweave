@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Gearweave
+Comment=Fit the clothes of FFXIV to modded bodies
+Comment[fr]=Adapte les vêtements de FFXIV aux corps moddés
+Comment[de]=Passt die Kleidung aus FFXIV an gemoddete Körper an
+Exec=gearweave %f
+Icon=io.github.rootcaster.Gearweave
+Categories=Graphics;3DGraphics;
+Terminal=false

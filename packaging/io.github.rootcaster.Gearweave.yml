@@ -1,0 +1,33 @@
+# Wraps the dist/gearweave folder built by PyInstaller
+app-id: io.github.rootcaster.Gearweave
+runtime: org.freedesktop.Platform
+runtime-version: '25.08'
+sdk: org.freedesktop.Sdk
+command: gearweave
+# the old flatpak-builder of Ubuntu 22.04 cannot find this tool in the 25.08 SDK
+appstream-compose: false
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # read the game and the mods wherever they are, write the new pack. No internet access.
+  - --filesystem=host
+build-options:
+  no-debuginfo: true
+  strip: false
+modules:
+  - name: gearweave
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/lib /app/bin && cp -r gearweave /app/lib/gearweave && ln -s /app/lib/gearweave/gearweave /app/bin/gearweave
+      - install -Dm644 -t /app/share/applications io.github.rootcaster.Gearweave.desktop
+      - install -Dm644 -t /app/share/metainfo io.github.rootcaster.Gearweave.metainfo.xml
+      - install -Dm644 gearweave.png /app/share/icons/hicolor/256x256/apps/io.github.rootcaster.Gearweave.png
+      - install -Dm644 gearweave.svg /app/share/icons/hicolor/scalable/apps/io.github.rootcaster.Gearweave.svg
+    sources:
+      - {type: dir, path: ../dist/gearweave, dest: gearweave}
+      - {type: file, path: io.github.rootcaster.Gearweave.desktop}
+      - {type: file, path: io.github.rootcaster.Gearweave.metainfo.xml}
+      - {type: file, path: gearweave.png}
+      - {type: file, path: ../gearweave/gearweave.svg}

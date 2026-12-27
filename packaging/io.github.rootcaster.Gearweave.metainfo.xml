@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.rootcaster.Gearweave</id>
+  <name>Gearweave</name>
+  <summary>Fit the clothes of FFXIV to modded bodies</summary>
+  <summary xml:lang="fr">Adapte les vêtements de FFXIV aux corps moddés</summary>
+  <summary xml:lang="de">Passt die Kleidung aus FFXIV an gemoddete Körper an</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.rootcaster"><name>RootCaster</name></developer>
+  <description><p>Fits the clothes of the game to a modded body (Tre+, Bibo+, YAB+, Rue+, LavaBod+, TBSE or HR3), with a preview, manual adjustments and removal of pieces. Alpha version.</p></description>
+  <launchable type="desktop-id">io.github.rootcaster.Gearweave.desktop</launchable>
+  <url type="homepage">https://github.com/Rootcaster/Gearweave</url>
+  <url type="bugtracker">https://github.com/Rootcaster/Gearweave/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="0.1.0~alpha.1" date="2026-12-27" type="development"/></releases>
+</component>
