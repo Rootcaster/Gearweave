@@ -56,7 +56,7 @@ def main():
         return 0
     if a.lang: config.write_data(language=a.lang)
     from gearweave.interface import main as open_project
-    return open_project(a.lang)
+    return open_project(lang=a.lang)
 
 
 if __name__ == '__main__': sys.exit(main())

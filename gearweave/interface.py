@@ -968,7 +968,7 @@ def translate_qt(a):
 
 
 def application(lang=None):
-    QSurfaceFormat.setDefaultFormat(renderer.format_gl()); a = QApplication(sys.argv[:1]); a.setApplicationName('Gearweave'); a.setApplicationVersion(config.VERSION); a.setDesktopFileName('io.github.rootcaster.Gearweave' if getattr(sys, 'frozen', False) else 'local-gearweave'); a.setWindowIcon(QIcon(str(Path(__file__).with_name('gearweave.svg')))); language.choose(lang or language.system_language()); translate_qt(a); a.setStyle('Fusion'); a.styleHints().setColorScheme(Qt.ColorScheme.Dark); q = QPalette(QColor('#131d0c'))
+    QSurfaceFormat.setDefaultFormat(renderer.format_gl()); a = QApplication(sys.argv[:1]); a.setApplicationName('Gearweave'); a.setApplicationVersion(config.VERSION); a.setDesktopFileName('io.github.rootcaster.Gearweave' if getattr(sys, 'frozen', False) else 'local-gearweave'); a.setWindowIcon(QIcon(str(Path(__file__).with_name('gearweave.svg')))); language.choose(lang or config.read_data().get('language') or language.system_language()); translate_qt(a); a.setStyle('Fusion'); a.styleHints().setColorScheme(Qt.ColorScheme.Dark); q = QPalette(QColor('#131d0c'))
     for r, c in ((QPalette.Window, '#131d0c'), (QPalette.WindowText, '#efeffa'), (QPalette.Base, '#222d19'), (QPalette.Text, '#efeffa'), (QPalette.Button, '#222d19'), (QPalette.ButtonText, '#efeffa'), (QPalette.ToolTipBase, '#222d19'), (QPalette.ToolTipText, '#efeffa'), (QPalette.Highlight, '#527c33')): q.setColor(r, QColor(c))
     a.setPalette(q); q.setColor(QPalette.Window, QColor('#a4c783')); a.setPalette(q, 'QCheckBox')       # Fusion draws the outline of the boxes from this colour: an empty box must be visible
     a.setStyleSheet(STYLE); return a

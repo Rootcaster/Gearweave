@@ -1,7 +1,7 @@
 """User folders and settings."""
 import json, os, re, sys, tempfile
 from pathlib import Path
-VERSION = '0.1.0-alpha.3'
+VERSION = '0.1.0-alpha.4'
 
 
 def _base():
