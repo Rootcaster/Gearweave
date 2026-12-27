@@ -1,34 +1,31 @@
-# Patch notes · 0.1.0-alpha.2
+# Patch notes · 0.1.0-alpha.3
 
 ## English
 
 **Still an alpha: expect many bugs.** If a garment converts badly, [tell me its name](https://github.com/Rootcaster/Gearweave/issues/new?template=mod.yml).
 
-- **Gearweave tells you when a new version is out.** Once a day at most, when it opens, it reads the list of versions on GitHub. The window shows what is new: you can download, wait, or skip that version.
-- The file goes to your downloads folder and is checked. The version you are using stays where it is.
-- **Look for an update** in the settings does it right away. You can turn the daily check off there.
-- The Flatpak has no internet access: its button opens the download page.
-- None of your files leave your computer.
+- **Your language is remembered.** The one you choose in the window comes back the next time you open Gearweave.
+- **Empty boxes are easy to see**, thanks to a clear outline.
+- **Clearer messages** when a file is damaged, missing or protected.
+- Your settings are better protected if the program or the computer stops while saving them.
 
 ## Français
 
 **Toujours une alpha : attends-toi à beaucoup de bugs.** Si un vêtement se convertit mal, [donne-moi son nom](https://github.com/Rootcaster/Gearweave/issues/new?template=mod.yml).
 
-- **Gearweave te prévient quand une nouvelle version sort.** À l’ouverture, une fois par jour au maximum, il lit la liste des versions sur GitHub. La fenêtre montre les nouveautés : tu peux télécharger, attendre ou ignorer cette version.
-- Le fichier va dans ton dossier de téléchargements et il est vérifié. La version que tu utilises reste en place.
-- **Chercher une mise à jour**, dans les réglages, lance la recherche tout de suite. Tu peux y couper la recherche quotidienne.
-- Le Flatpak n’a pas accès à internet : son bouton ouvre la page de téléchargement.
-- Aucun de tes fichiers ne quitte ton ordinateur.
+- **Ta langue est retenue.** Celle que tu choisis dans la fenêtre revient à la prochaine ouverture de Gearweave.
+- **Les cases vides se voient bien**, grâce à un contour net.
+- **Des messages plus clairs** quand un fichier est abîmé, introuvable ou protégé.
+- Tes réglages sont mieux protégés si le programme ou l’ordinateur s’arrête pendant leur enregistrement.
 
 ## Deutsch
 
 **Weiterhin eine Alpha: Rechne mit vielen Fehlern.** Wenn sich ein Kleidungsstück schlecht umwandeln lässt, [nenn mir seinen Namen](https://github.com/Rootcaster/Gearweave/issues/new?template=mod.yml).
 
-- **Gearweave sagt dir, wenn es eine neue Version gibt.** Beim Öffnen, höchstens einmal am Tag, liest es die Liste der Versionen auf GitHub. Das Fenster zeigt die Neuerungen: Du kannst herunterladen, warten oder diese Version überspringen.
-- Die Datei kommt in deinen Download-Ordner und wird geprüft. Die Version, die du benutzt, bleibt erhalten.
-- **Nach Updates suchen** in den Einstellungen startet die Suche sofort. Dort lässt sich die tägliche Suche abschalten.
-- Das Flatpak hat keinen Internetzugang: Sein Knopf öffnet die Download-Seite.
-- Keine deiner Dateien verlässt deinen Computer.
+- **Deine Sprache wird gemerkt.** Die im Fenster gewählte Sprache ist beim nächsten Öffnen von Gearweave wieder da.
+- **Leere Kästchen sind gut zu sehen**, dank eines klaren Rahmens.
+- **Klarere Meldungen**, wenn eine Datei beschädigt, verschwunden oder geschützt ist.
+- Deine Einstellungen sind besser geschützt, falls das Programm oder der Computer beim Speichern stehen bleibt.
 
 ## Download · Téléchargement
 

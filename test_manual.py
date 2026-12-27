@@ -102,3 +102,27 @@ class ManualTools(unittest.TestCase):
             box.setChecked(False)
         self.assertFalse(w.convert_action.isEnabled())
         w.close()
+
+    def test_settings_and_messages(self):
+        """The settings survive a damaged file, and an error says what is wrong."""
+        import tempfile
+        from pathlib import Path
+        from zipfile import BadZipFile
+        from gearweave import config, interface as ui
+        with tempfile.TemporaryDirectory() as d, patch.object(config, 'BASE', Path(d)), patch.object(config, 'SETTINGS', Path(d) / 'settings.json'):
+            config.write_data(mods='é'); self.assertEqual(config.write_data(game_dir='B'), dict(mods='é', game_dir='B')); self.assertEqual([x.name for x in Path(d).iterdir()], ['settings.json'])
+            for damaged in ('[]', '{"mods": "A', ''):
+                config.SETTINGS.write_text(damaged, encoding='utf-8'); self.assertEqual(config.read_data(), {}); self.assertEqual(config.write_data(mods='A'), dict(mods='A'))
+        self.assertEqual(ui.reason(BadZipFile('x')), ui.reason(EOFError())); self.assertNotIn('Errno', ui.reason(FileNotFoundError(2, 'x', 'a.pmp'))); self.assertIn('a.pmp', ui.reason(PermissionError(13, 'x', 'a.pmp')))
+        self.assertEqual(ui.reason(FileNotFoundError('own words')), 'own words'); self.assertEqual(ui.reason(ValueError('own words')), 'own words'); self.assertEqual(ui.reason(KeyError('x')), ui.txt('An unexpected problem occurred.'))
+
+    @unittest.skipUnless(os.getenv('QT_QPA_PLATFORM')=='offscreen','offscreen Qt')
+    def test_language_and_boxes(self):
+        """The language chosen in the window is kept, and an empty box can be seen."""
+        from gearweave import interface as ui
+        app = ui.QApplication.instance() or ui.application()
+        before = ui.language.code(); kept = {}; w = ui.MainWindow()
+        with patch.object(ui.config, 'write_data', lambda **k: kept.update(k)): w.change_language('de')
+        self.assertEqual((kept.get('language'), ui.language.code()), ('de', 'de')); app.main_window.close(); ui.language.choose(before)
+        box = ui.QCheckBox(''); box.resize(40, 30); box.setStyleSheet(''); box.show(); app.processEvents(); image = box.grab().toImage(); light = [image.pixelColor(x, y).lightnessF() for x in range(image.width()) for y in range(image.height())]
+        self.assertGreater(max(light), .5); box.close()

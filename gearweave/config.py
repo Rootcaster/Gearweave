@@ -1,7 +1,7 @@
 """User folders and settings."""
 import json, os, re, sys, tempfile
 from pathlib import Path
-VERSION = '0.1.0-alpha.2'
+VERSION = '0.1.0-alpha.3'
 
 
 def _base():
@@ -15,8 +15,9 @@ DATA = BASE / 'app_data'; PROJECTS = BASE / 'projects'; SETTINGS = BASE / 'setti
 
 
 def read_data():
-    try: return json.loads(SETTINGS.read_text(encoding='utf-8'))
+    try: d = json.loads(SETTINGS.read_text(encoding='utf-8'))
     except (OSError, ValueError): return {}
+    return d if isinstance(d, dict) else {}
 
 
 def write_whole(file_path, how):
@@ -30,7 +31,7 @@ def write_whole(file_path, how):
 
 def write_data(**kw):
     BASE.mkdir(parents=True, exist_ok=True); d = {**read_data(), **kw}
-    SETTINGS.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding='utf-8'); return d
+    write_whole(SETTINGS, lambda o: o.write(json.dumps(d, ensure_ascii=False, indent=2).encode())); return d
 
 
 def _native(p):

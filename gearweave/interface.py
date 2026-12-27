@@ -1,7 +1,8 @@
 """Gearweave window: a simple path by default, full tools in advanced mode."""
-import json, re, sys, threading, time, traceback
+import json, re, sys, threading, time, traceback, zlib
 from html import escape
 from pathlib import Path
+from zipfile import BadZipFile
 import numpy as np
 from PySide6.QtCore import QBuffer, QEvent, QFile, QLibraryInfo, QLocale, QSize, QStandardPaths, Qt, QThread, QTimer, QTranslator, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QIcon, QPalette, QColor, QPixmap, QSurfaceFormat, QKeySequence, QShortcut
@@ -20,6 +21,15 @@ STYLE = Path(__file__).with_name('gearweave.qss').read_text(encoding='utf-8')
 class Cancelled(Exception): pass
 
 
+DAMAGED = BadZipFile, zlib.error, EOFError, NotImplementedError, json.JSONDecodeError, UnicodeDecodeError
+def reason(e):
+    """What to tell the user about an error, in the language of the interface."""
+    if isinstance(e, DAMAGED): return txt('This file cannot be read: it is damaged, incomplete or not a mod. Download it again, then try once more.')
+    if isinstance(e, FileNotFoundError) and e.filename: return txt('This file no longer exists: {file_path}', file_path=e.filename)
+    if isinstance(e, PermissionError) and e.filename: return txt('Access to this file or folder is denied: {file_path}', file_path=e.filename)
+    return str(e) if isinstance(e, (ValueError, OSError)) else txt('An unexpected problem occurred.')
+
+
 class Job(QThread):
     """Background work. The function receives the job itself: job(text) reports progress, job.tick() stops here if the user cancelled."""
     completed = Signal(object); failed = Signal(str, str); said = Signal(str); stopped = Signal()
@@ -30,8 +40,7 @@ class Job(QThread):
     def run(self):
         try: r = self.f(self)
         except Cancelled: self.stopped.emit()
-        except (ValueError, OSError) as e: self.failed.emit(str(e), traceback.format_exc())
-        except Exception as e: self.failed.emit(txt('An unexpected problem occurred.'), traceback.format_exc())
+        except Exception as e: self.failed.emit(reason(e), traceback.format_exc())
         else: self.completed.emit(r)
 
 
@@ -72,6 +81,8 @@ class MainWindow(QMainWindow):
         c = QComboBox(); [c.addItem(n, k) for k, n in LANGUAGES.items()]; c.setCurrentIndex(c.findData(language.code())); c.setAccessibleName('Language'); c.activated.connect(lambda _: self.change_language(c.currentData())); return c
     def change_language(self, l):
         if l == language.code(): return
+        try: config.write_data(language=l)
+        except OSError: pass       # the window changes all the same
         language.choose(l); translate_qt(QApplication.instance()); n = MainWindow(); n.new_version = self.new_version; n.setGeometry(self.geometry()); n.show(); QApplication.instance().main_window = n; self.close(); self.deleteLater()
 
     # ----- background work
@@ -959,7 +970,8 @@ def translate_qt(a):
 def application(lang=None):
     QSurfaceFormat.setDefaultFormat(renderer.format_gl()); a = QApplication(sys.argv[:1]); a.setApplicationName('Gearweave'); a.setApplicationVersion(config.VERSION); a.setDesktopFileName('io.github.rootcaster.Gearweave' if getattr(sys, 'frozen', False) else 'local-gearweave'); a.setWindowIcon(QIcon(str(Path(__file__).with_name('gearweave.svg')))); language.choose(lang or language.system_language()); translate_qt(a); a.setStyle('Fusion'); a.styleHints().setColorScheme(Qt.ColorScheme.Dark); q = QPalette(QColor('#131d0c'))
     for r, c in ((QPalette.Window, '#131d0c'), (QPalette.WindowText, '#efeffa'), (QPalette.Base, '#222d19'), (QPalette.Text, '#efeffa'), (QPalette.Button, '#222d19'), (QPalette.ButtonText, '#efeffa'), (QPalette.ToolTipBase, '#222d19'), (QPalette.ToolTipText, '#efeffa'), (QPalette.Highlight, '#527c33')): q.setColor(r, QColor(c))
-    a.setPalette(q); a.setStyleSheet(STYLE); return a
+    a.setPalette(q); q.setColor(QPalette.Window, QColor('#a4c783')); a.setPalette(q, 'QCheckBox')       # Fusion draws the outline of the boxes from this colour: an empty box must be visible
+    a.setStyleSheet(STYLE); return a
 
 
 def main(file_path=None, lang=None):
