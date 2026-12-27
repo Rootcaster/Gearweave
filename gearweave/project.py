@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 import numpy as np
-from . import config, checks, bodies, game, geo, known_bodies, mdl, opacity, outfit, tools, trims, toggles
+from . import config, checks, bodies, game, geo, known_bodies, mdl, opacity, outfit, removals, tools, trims, toggles
 from .pack import Pack
 from .outfit import SKIN, Outfit, Shape
 from .language import txt
@@ -132,7 +132,7 @@ class Project:
     def faces(self, p):
         """Triangles of a part that are still there: one boolean each."""
         k = p.id, self.pos
-        if k not in self._faces or self._faces[k][0] != tools.removals(self.edits[:self.pos], p.id): self._faces[k] = tools.removals(self.edits[:self.pos], p.id), tools.remaining(p, self.edits[:self.pos])
+        if k not in self._faces or self._faces[k][0] != removals.made(self.edits[:self.pos], p.id): self._faces[k] = removals.made(self.edits[:self.pos], p.id), removals.remaining(p, self.edits[:self.pos])
         return self._faces[k][1]
     def seen_faces(self, p):
         """Same, without the pieces that the game hides on the chosen variant of the garment."""

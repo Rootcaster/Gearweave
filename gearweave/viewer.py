@@ -4,11 +4,11 @@ from OpenGL import GL
 from PySide6.QtCore import QPointF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
-from . import renderer
+from . import own, renderer
 BACKDROP = (.177, .184, .235)
 
 
-RUB = 'smooth_brush', 'erase'       # brushes that follow the mouse on the fabric
+RUB = 'smooth_brush', *own.BRUSHES       # brushes that follow the mouse on the fabric
 class Viewer(QOpenGLWidget):
     spot_clicked = Signal(str, int, object); moved = Signal(); pulled = Signal(object, object, bool); rubbed = Signal(object, bool)
     def __init__(self, heading, cam, ratio=1.):
@@ -56,4 +56,4 @@ class Viewer(QOpenGLWidget):
                 v = self.aim(e.position())
                 if v: self.spot_clicked.emit(*v)
         self.initial = self.grip = None; self.grabbing = None
-    def wheelEvent(self, e): self.cam.cam_height, self.cam.whole = float(np.clip(self.seen_height() * .9 ** (e.angleDelta().y() / 120), .05, 9.)), 0.; self.moved.emit()
+    def wheelEvent(self, e): self.cam.cam_height, self.cam.whole = float(np.clip(self.seen_height() * .9 ** (e.angleDelta().y() / 120), *own.ZOOM)), 0.; self.moved.emit()

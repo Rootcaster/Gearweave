@@ -1,9 +1,9 @@
 """Editing tools. An edit is a small dictionary: it is replayed on each chest shape and can be undone."""
 import numpy as np
-from . import geo, trims
+from . import geo, own, trims
 from .language import txt
 from .outfit import _procrustes, as_one_block, other_face
-AREAS = [('Chest', 1.22), ('Waist', 1.10), ('Hips', .95), ('Knees', .52), ('Hem', .09)]
+AREAS = own.AREAS
 # key: (displayed name, when to use it)
 TOOLS = {
     'axis_scale': ('Scale by axis', 'Adjust width, height and depth independently.'),
@@ -32,15 +32,13 @@ TOOLS = {
     'brush': ('Push or pull', 'Just one small spot is wrong. Fix it with the mouse.'),
     'smooth_brush': ('Smooth Brush', 'A bump or a fold in one place. Rub it with the mouse until it is flat.'),
     'original_shape': ('Keep original shape', 'A jewel or buckle is distorted.'),
-    'remove': ('Remove a piece', 'Take off a pouch, a collar, a cape… The skin of your body appears below.'),
-    'erase': ('Eraser', 'Rub what you want to take off: a sleeve, the bottom of a coat.'),
+    **own.TOOLS,
     'hide_skin': ('Hide the skin below', 'Skin pokes out during movement. Not for see-through fabric.'),
 }
 
 
-REMOVALS = 'remove', 'erase'; LITTLE = .002       # m²: below this, a piece has no line of its own in the list
 GROUPS = {
-    'Remove': ('remove','erase'),
+    **own.GROUPS,
     'Transform': ('move_part','turn','resize_part','axis_scale','twist','lean'),
     'Tailoring': ('widen','lengthen','flare','cinch','hem','train','hang'),
     'Sculpt': ('brush','smooth_brush','inflate','relax','flatten','pinch','smooth_out'),
@@ -49,9 +47,9 @@ GROUPS = {
 
 # Numeric ranges, initial values and units shared by the editor and history.
 SCULPT = {
-    'twist': (-60,60,10,'°',1), 'lean': (-100,100,10,'mm',.5),
+    'twist': (-60,60,10,'°',1), 'lean': own.LEAN,
     'flare': (-40,60,12,'%',1), 'cinch': (-35,35,8,'%',1),
-    'hem': (-100,100,10,'mm',.5), 'train': (-150,150,25,'mm',.5),
+    'hem': own.HEM, 'train': own.TRAIN,
     'inflate': (-8,8,1,'mm',.1), 'relax': (0,100,30,'%',1),
     'flatten': (0,100,40,'%',1), 'pinch': (-60,60,10,'%',1),
 }
@@ -171,8 +169,8 @@ def _axes(T, p, x):
     """Centre and local axis of each point: arm, or leg for close-fitting fabric, otherwise the middle of the body."""
     G = p.G; arms = G[:, [1, 7, 9, 10, 11, 12, 13]].sum(1), G[:, [2, 8, 14, 15, 16, 17, 18]].sum(1); fine = np.clip((.03 - T.looseness_of()[T.tr[p.id]]) / .015, 0, 1); legs = (G[:, 3] + G[:, 5]) * fine, (G[:, 4] + G[:, 6]) * fine; tor = np.maximum(1 - sum(arms) - sum(legs), 0) + 1e-6; s = tor + sum(arms) + sum(legs)
     d = np.zeros_like(x); zc = np.median(x[:, 2]) * .3; d += tor[:, None] * (x - [0, 0, zc]) * [1, 0, 1]
-    for w, c in zip(legs, (1, -1)): d += w[:, None] * (x - [.086 * c, 0, .01]) * [1, 0, 1]
-    for w, c in zip(arms, (1, -1)): a = np.array([.128 * c, 1.345, -.014]); u = geo.unit(np.array([.342 * c, -.342, 0])); v = x - a; d += w[:, None] * (v - (v @ u)[:, None] * u)
+    for w, c in zip(legs, (1, -1)): d += w[:, None] * (x - np.array(own.LEG) * [c, 1, 1]) * [1, 0, 1]
+    for w, c in zip(arms, (1, -1)): a = np.array(own.SHOULDER) * [c, 1, 1]; u = geo.unit(np.array(own.ARM) * [c, 1, 1]); v = x - a; d += w[:, None] * (v - (v @ u)[:, None] * u)
     return d / s[:, None]
 
 
@@ -195,7 +193,7 @@ def _hollows(x, on, zc, n_a=72, n_h=36):
 
 def hang_straight(p, x, amount):
     """Fill the hollows that the original garment does not have; those drawn by the author stay."""
-    torso = 1 - np.minimum(p.G[:, [1, 2, 7, 8]].sum(1), 1); on = (torso > .5) & (x[:, 1] < 1.26)
+    torso = 1 - np.minimum(p.G[:, [1, 2, 7, 8]].sum(1), 1); on = (torso > .5) & (x[:, 1] < own.ARMPITS)
     if on.sum() < 50: return x
     zc = float(np.median(x[on, 2])) * .3; f = p.fabric; d = np.maximum(_hollows(x, on, zc) - .7 * _hollows(p.Y, on, float(np.median(p.Y[on, 2])) * .3), 0) * amount / 100
     v = x - [0, 0, zc]; v[:, 1] = 0; return x + as_one_block(p, f.smooth_out(f.average(d[:, None] * geo.unit(v)), 12))[f.w]
@@ -218,7 +216,7 @@ def follow(T, X, before, ids):
 def apply_edit(T, shape_name, X, op):
     """Return new positions; X is not modified."""
     o = op['tool']; ids = op.get('ids', []); before = X; X = dict(X); P = [T.component(i) for i in ids]
-    if o in ('hide_skin', *REMOVALS): return X       # no point moves
+    if o == 'hide_skin' or o in own.TOOLS: return X       # no point moves
     if o == 'lay':
         t = trims.nearest(T, X, *op['centre']); return X if t is None else trims.lay_parts(T, shape_name, X, more=op['amount'] / 1000, only=[t])
     if o == 'brush':
@@ -259,8 +257,8 @@ def apply_edit(T, shape_name, X, op):
                 X[p.id] = x + _axes(T, p, x) * (w * op['amount'] / 100)[:, None]
             elif o == 'lengthen':
                 br = p.G[:, [1, 2, 7, 8]].sum(1).mean() > .6; k = op['amount'] / 100
-                if br: a = np.array([.128, 1.345, -.014]); u = geo.unit(np.array([.342, -.342, 0])); sg = np.where(x[:, :1] > 0, 1, -1) * [1, 0, 0] + [0, 1, 1]; t = ((x * sg - a) @ u); t0 = t.min(); X[p.id] = x + (np.maximum(t - t0, 0) * k)[:, None] * u * sg
-                else: ref = min(top_limit, 1.04); y = x.copy(); b = np.maximum(ref - x[:, 1], 0); y[:, 1] -= k * b * np.clip(b / .10, 0, 1); X[p.id] = y
+                if br: a = np.array(own.SHOULDER); u = geo.unit(np.array(own.ARM, float)); sg = np.where(x[:, :1] > 0, 1, -1) * [1, 0, 0] + [0, 1, 1]; t = ((x * sg - a) @ u); t0 = t.min(); X[p.id] = x + (np.maximum(t - t0, 0) * k)[:, None] * u * sg
+                else: ref = min(top_limit, own.WAIST); y = x.copy(); b = np.maximum(ref - x[:, 1], 0); y[:, 1] -= k * b * np.clip(b / own.WAIST_BLEND, 0, 1); X[p.id] = y
     for i in ids:
         if o not in ('push_off',) and op.get('centre'): X[i] = before[i] + (X[i] - before[i]) * local_weight(T, before, op, T.component(i))[:, None]
     if o in ('widen', 'lengthen', 'move_part', 'resize_part', 'turn', 'push_off', 'hang'): X = follow(T, X, before, ids)
@@ -269,7 +267,7 @@ def apply_edit(T, shape_name, X, op):
 
 
 def _scale(p, X):
-    t = p.fabric; a = np.linalg.norm(p.Y[t.rep][t.a] - p.Y[t.rep][t.b], axis=1); b = np.linalg.norm(X[t.rep][t.a] - X[t.rep][t.b], axis=1); return float(np.median(b / np.maximum(a, 1e-9))) if len(a) else 1.
+    t = p.fabric; a = np.linalg.norm(p.Y[t.rep][t.a] - p.Y[t.rep][t.b], axis=1); b = np.linalg.norm(X[t.rep][t.a] - X[t.rep][t.b], axis=1); return float(np.median(b / np.maximum(a, 1e-9))) if len(a) else own.SCALE
 
 
 def _put_on_top(T, shape_name, X, op):
@@ -287,56 +285,8 @@ def _put_on_top(T, shape_name, X, op):
     return X
 
 
-def removals(edits, id): return [o for o in edits if o['tool'] in REMOVALS and id in o['ids']]
-def remaining(p, edits):
-    """One boolean per triangle of a part: what the edits leave of it. A piece is known by its number in the fabric, None stands for the whole part; the eraser lists triangles."""
-    r = np.ones(len(p.T), bool); lab = p.fabric.lab[p.fabric.w[p.T[:, 0]]]
-    for o in removals(edits, p.id):
-        if o['tool'] == 'erase': r[np.asarray(o['faces'], int)] = False
-        elif o.get('back'): r |= np.isin(lab, o['pieces'])       # ticked again in the list
-        elif o.get('pieces') is None: r[:] = False
-        else: r &= ~np.isin(lab, o['pieces'])
-    return r
-
-
-def piece_at(p, vertex, reach=0., faces=None):
-    """Pieces of fabric (numbers) to take off together when this vertex is clicked: the one it belongs to and, with a reach (m), the smaller ones that lie on it, step by step: the buckle on a strap, then the strap on the coat."""
-    f = p.fabric; own = int(f.lab[f.w[vertex]]); r = [own]
-    if reach <= 0: return r
-    P = f.average(p.Y); size = p.area_of_pieces(); lab = f.lab[f.w[p.T[:, 0]]]; left = np.bincount(lab if faces is None else lab[faces], minlength=len(size)) > 0; n = np.bincount(f.lab, minlength=len(size)); todo = [own]
-    while todo:
-        g = geo.Grid(_points(p.Y[p.T[lab == todo.pop()]], reach), reach); k = np.flatnonzero((size < .5 * size[own])[f.lab] & left[f.lab] & ~np.isin(f.lab, r)); touch = np.bincount(f.lab[k][g.closest(P[k])[0] >= 0], minlength=len(size)); new = [int(i) for i in np.flatnonzero((touch > 0) & (touch >= .5 * n))]; r += new; todo += new
-    return r
-def _points(F, step):
-    """Points all over triangles, no further apart than this."""
-    r = []
-    while len(F):
-        big = np.linalg.norm(F - np.roll(F, 1, 1), axis=2).max(1) > step; r.append(F.reshape(-1, 3)); F = F[big]; m = (F + np.roll(F, -1, 1)) / 2; F = np.concatenate([np.stack([F[:, 0], m[:, 0], m[:, 2]], 1), np.stack([F[:, 1], m[:, 1], m[:, 0]], 1), np.stack([F[:, 2], m[:, 2], m[:, 1]], 1), m])
-    return np.concatenate(r)
-
-
-def piece_groups(p, reach):
-    """What the list of pieces shows for a part: lists of piece numbers, largest first, each with the small ones that lie on it. The main fabric is alone, or everything would go with it; the smallest groups are put together at the end."""
-    size = p.area_of_pieces(); order = np.argsort(-size, kind='stable'); lab = p.fabric.lab[p.fabric.w[p.T[:, 0]]]; main = int(order[0]); r, done, little = [[main]], {main}, []
-    for i in map(int, order[1:]):
-        if i in done: continue
-        g = [k for k in piece_at(p, p.T[np.flatnonzero(lab == i)[0], 0], reach) if k not in done]; done.update(g)
-        if size[g].sum() < LITTLE: little += g
-        else: r.append(g)
-    return r, little
-
-
-def both_sides(p, pieces):
-    """The same pieces and their twins on the other side of the body: same size, mirrored place."""
-    f = p.fabric; P = f.average(p.Y); size = p.area_of_pieces(); n = np.maximum(np.bincount(f.lab, minlength=len(size)), 1); at = np.stack([np.bincount(f.lab, P[:, k], len(size)) for k in range(3)], 1) / n[:, None]; r = list(pieces)
-    for i in pieces:
-        d = np.linalg.norm(at - at[i] * [-1, 1, 1], axis=1) + 10 * (np.abs(size - size[i]) > .15 * size[i]); j = int(d.argmin())
-        if d[j] < .015 and j not in r: r.append(j)
-    return r
-
-
 def describe(op, part_names):
-    n = txt('Put back' if op.get('back') else TOOLS[op['tool']][0]); v = op.get('amount'); q = ', '.join(part_names.get(i, i) for i in op.get('ids', []))
+    n = own.title(op) or txt(TOOLS[op['tool']][0]); v = op.get('amount'); q = ', '.join(part_names.get(i, i) for i in op.get('ids', []))
     if op['tool'] in SCULPT or op['tool'] == 'axis_scale':
         unit = '%' if op['tool'] == 'axis_scale' else SCULPT[op['tool']][3]
         values = ' / '.join(f'{value:g}' for value in v) if isinstance(v,list) else f'{v:g}'

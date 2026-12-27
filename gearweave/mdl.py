@@ -1,6 +1,7 @@
 """General FFXIV .mdl reader/writer (LOD0 only, single-LOD output in the layout Penumbra/TexTools exports use).
 Mesh keeps raw vertex streams + declaration, so untouched attributes pass through bit-exact."""
 import struct, numpy as np
+from . import own
 TS = {1: 8, 2: 12, 3: 16, 5: 4, 8: 4, 13: 4, 14: 8, 17: 8}
 MESH = '<HHIHHHHI3I3BB'; LOD = '<2H2f8H8I'; MH = '<f9H2BH2B2f2H4B'
 STD_DECL = [(0, 0, 2, 0, 0), (0, 12, 8, 1, 0), (0, 16, 5, 2, 0), (1, 0, 2, 3, 0), (1, 12, 8, 6, 0), (1, 16, 8, 7, 0), (1, 20, 3, 4, 0), (1, 36, 1, 4, 1)]
@@ -121,7 +122,7 @@ def read(b):
         for k in range(m[4], m[4] + m[5]):
             so, sc, mask = subs[k][:3]; sl.append(((so - start) // 3, sc // 3, [attrs[i] for i in range(32) if mask >> i & 1 and i < len(attrs)]))
         out.append(Mesh(mats[m[3]], decls[mi], m[11:11 + nst], streams, vc, tris, tabs[m[6]] if m[6] < len(tabs) else [], sl))
-        if start in keys and vc: out[-1] = out[-1]._take_spares([(n, c, v) for n, c, v in keys[start] if len(c) and c.max() < ic and v.max() < vc])
+        if own.SHAPE_KEYS and start in keys and vc: out[-1] = out[-1]._take_spares([(n, c, v) for n, c, v in keys[start] if len(c) and c.max() < ic and v.max() < vc])
     return out, dict(bonebb=bb, radius=mh[0], bones=bones, attrs=attrs)
 
 def write(meshes, bonebb={}):

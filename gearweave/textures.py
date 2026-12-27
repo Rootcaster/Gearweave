@@ -1,7 +1,6 @@
-"""Materials and textures of the game, read to display the garments in their real colours. Dyes, skin and special effects are not reproduced."""
+"""Materials and textures, read to display the garments in their real colours. Dyes, skin and special effects are not reproduced."""
 import io, re, struct
 import numpy as np
-from . import game
 SHADERS = ('character.shpk', 'characterlegacy.shpk')
 NORMAL, MASK, DIFFUSE, INDEX = 0x0C5EC1F1, 0x8A4E82B6, 0x115306BE, 0x565F8FD8
 DDS = {0x3420: (b'DXT1', 0, 8), 0x3430: (b'DXT3', 0, 16), 0x3431: (b'DXT5', 0, 16), 0x6120: (b'DX10', 80, 8), 0x6230: (b'DX10', 83, 16), 0x6432: (b'DX10', 98, 16)}
@@ -44,19 +43,8 @@ class Texture:
     def __init__(self, colour, relief, see_through, one_sided): self.colour, self.relief, self.see_through, self.one_sided = colour, relief, see_through, one_sided
 
 
-def from_game(path):
-    folder, _, name = path.rpartition('/'); return game.read(path) or game.read(f'{folder}/--{name}')       # the game stores many textures under a name that starts with --
-
-
-def dress(pack, part):
-    """Texture of a garment, or None when its material or its pictures cannot be found or read."""
-    for k in pack.material_files(part) or pack.material_files(part, True)[:1]:
-        try: t = _compose(game.read(k), from_game)
-        except Exception: t = None
-        if t: return t
-
-
-def _compose(b, get):
+def compose(b, get):
+    """Texture of a material (bytes of the .mtrl), or None. get: bytes of the picture at this path."""
     if not b: return None
     flags = b[material_flags(b)]; shader, table, maps = material(b)
     if shader not in SHADERS: return None
@@ -76,3 +64,8 @@ def _compose(b, get):
 def material_flags(data):
     """Position of the byte that holds the display options of a material."""
     _, _, dataset, strings, _, nt, nu, nc, extra = struct.unpack_from('<IHHHHBBBB', data, 0); return 16 + 4 * (nt + nu + nc) + strings + extra + dataset + 8
+
+
+def normal_map(data):
+    """Path of the normal map of a material whose shader is known, otherwise None."""
+    shader, _, maps = material(data); return maps.get(NORMAL) if shader in SHADERS else None

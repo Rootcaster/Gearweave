@@ -368,16 +368,16 @@ class Checks(unittest.TestCase):
         Y, T = np.concatenate(Y), np.concatenate(T); f = geo.Fabric(Y, T); q = Y[T]; area = np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1) / 2; p = SimpleNamespace(id='top:0', place='top', Y=Y, T=T, fabric=f); p.area_of_pieces = lambda: np.bincount(f.lab[f.w[T[:, 0]]], area, f.lab.max() + 1); return p
 
     def test_piece_taken_off(self):
-        from gearweave import tools
-        p = self.pieces(); lab = lambda i: int(p.fabric.lab[p.fabric.w[4 * i]]); at = lambda *i: sorted(map(lab, i)); self.assertEqual(tools.piece_at(p, 0), [lab(0)]); self.assertEqual(sorted(tools.piece_at(p, 0, .012)), at(0, 1, 2)); self.assertEqual(tools.piece_at(p, 8, .012), [lab(2)])       # step by step, never something as large as itself
-        self.assertEqual(sorted(tools.piece_at(p, 0, .012, np.array([i // 2 != 1 for i in range(10)]))), at(0)); self.assertEqual(sorted(tools.both_sides(p, [lab(1)])), at(1)); p.Y[12:16, 2] = .008; self.assertEqual(sorted(tools.both_sides(p, [lab(1)])), at(1, 3))
+        from gearweave import removals
+        p = self.pieces(); lab = lambda i: int(p.fabric.lab[p.fabric.w[4 * i]]); at = lambda *i: sorted(map(lab, i)); self.assertEqual(removals.piece_at(p, 0), [lab(0)]); self.assertEqual(sorted(removals.piece_at(p, 0, .012)), at(0, 1, 2)); self.assertEqual(removals.piece_at(p, 8, .012), [lab(2)])       # step by step, never something as large as itself
+        self.assertEqual(sorted(removals.piece_at(p, 0, .012, np.array([i // 2 != 1 for i in range(10)]))), at(0)); self.assertEqual(sorted(removals.both_sides(p, [lab(1)])), at(1)); p.Y[12:16, 2] = .008; self.assertEqual(sorted(removals.both_sides(p, [lab(1)])), at(1, 3))
 
     def test_pieces_unchecked_in_the_list(self):
         """Every piece is in one line of the list and only one; checking a line again brings back this piece, not the others."""
-        from gearweave import tools
-        p = self.pieces(); groups, little = tools.piece_groups(p, .012); self.assertEqual(sorted(sum(groups, little)), list(range(len(p.area_of_pieces())))); lab = p.fabric.lab[p.fabric.w[p.T[:, 0]]]
+        from gearweave import removals
+        p = self.pieces(); groups, little = removals.piece_groups(p, .012); self.assertEqual(sorted(sum(groups, little)), list(range(len(p.area_of_pieces())))); lab = p.fabric.lab[p.fabric.w[p.T[:, 0]]]
         off = lambda g, **k: dict(tool='remove', ids=['top:0'], pieces=list(g), **k); every = range(len(p.area_of_pieces()))
-        self.assertEqual((~tools.remaining(p, [off([0]), off([1]), off([0], back=True)])).tolist(), (lab == 1).tolist()); self.assertTrue(tools.remaining(p, [dict(off([]), pieces=None), dict(tool='erase', ids=['top:0'], faces=[0]), off(every, back=True)]).all())
+        self.assertEqual((~removals.remaining(p, [off([0]), off([1]), off([0], back=True)])).tolist(), (lab == 1).tolist()); self.assertTrue(removals.remaining(p, [dict(off([]), pieces=None), dict(tool='erase', ids=['top:0'], faces=[0]), off(every, back=True)]).all())
 
     def test_what_is_left(self):
         """Pieces and rubbed triangles go, and undo brings them back."""
@@ -409,9 +409,9 @@ class Checks(unittest.TestCase):
         for l, word in (([], 'LavaBod'), ([e for e in index('TBSE', 'HR3') if (e['family'], e['place']) != ('HR3', 'glv')], '.')): self.assertRaisesRegex(ValueError, word, bodies._check_complete, l)
 
     def test_opacity_needs_proof(self):
-        from gearweave import game, opacity
+        from gearweave import game, opacity, textures
         tex = lambda b: struct.pack('<IIHHHH', 0, 0x1450, 8, 8, 1, 1) + bytes(12) + struct.pack('<13I', 80, *[0] * 12) + bytes([b, 0, 0, 255]) * 64
-        names = b'chara/x_n.tex\0character.shpk\0'; mtrl = struct.pack('<IHHHHBBBB', 0, 0, 0, len(names), 14, 1, 0, 0, 0) + struct.pack('<HH', 0, 0) + names + struct.pack('<4HI', 0, 0, 0, 1, 0) + struct.pack('<IIB3x', opacity.NORMAL, 0, 0)
+        names = b'chara/x_n.tex\0character.shpk\0'; mtrl = struct.pack('<IHHHHBBBB', 0, 0, 0, len(names), 14, 1, 0, 0, 0) + struct.pack('<HH', 0, 0) + names + struct.pack('<4HI', 0, 0, 0, 1, 0) + struct.pack('<IIB3x', textures.NORMAL, 0, 0)
         def ask(files, attributes=()):
             pack = SimpleNamespace(material_files=lambda part, every: [k for k in files if k.endswith('.mtrl')]); mesh = SimpleNamespace(get=lambda u: np.array([[.1, .1], [.8, .1], [.1, .8]]), tris=np.array([[0, 1, 2]] * 4), subs=[(0, 3, ()), (3, 1, attributes)])
             with patch.object(game, 'read', files.get): return bool(opacity.opaque(pack, SimpleNamespace(T=mesh.tris, ms=[mesh]))[-1])       # the optional piece is the last triangle

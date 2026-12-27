@@ -7,7 +7,7 @@ import numpy as np
 from PySide6.QtCore import QBuffer, QEvent, QFile, QLibraryInfo, QLocale, QSize, QStandardPaths, Qt, QThread, QTimer, QTranslator, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QIcon, QPalette, QColor, QPixmap, QSurfaceFormat, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListView, QListWidget, QMainWindow, QMessageBox, QProgressBar, QPushButton, QScrollArea, QSizePolicy, QSlider, QSplitter, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget)
-from . import help_text, config, bodies, geo, illustrations, known_bodies, language, tools, project, renderer, textures, toggles, trims, updates, wardrobe, game
+from . import help_text, config, bodies, geo, illustrations, known_bodies, language, tools, pictures, project, removals, renderer, toggles, trims, updates, wardrobe, game
 from .phrases import phrase
 from .texts import TEXTS
 from .bodies import PLACES, menu_order
@@ -468,7 +468,7 @@ class MainWindow(QMainWindow):
             if lost: self.l_info.setText(txt('Textures not found, shown in grey: {items_list}', items_list=', '.join(lost)))
         def load(d):
             for q in p.T.part_list:
-                if not hasattr(q, 'texture'): q.texture = textures.dress(p.pack, q)
+                if not hasattr(q, 'texture'): q.texture = pictures.dress(p.pack, q)
         def failed(m, d): self.show_textures(False); self.show_error(m, d)
         if on and any(not hasattr(q, 'texture') for q in p.T.part_list): self.run_job(load, ready, failed=failed)
         else: ready(None)
@@ -731,7 +731,7 @@ class MainWindow(QMainWindow):
         """One box per piece of each part: unchecked, it is taken off."""
         empty(self.pieces_list); self.piece_boxes = []; T = self.p.T; reach = .018 if self.p.pack.race == game.BIG else .012
         for i, p in enumerate(T.part_list):
-            if not hasattr(p, 'groups'): p.groups = tools.piece_groups(p, reach)
+            if not hasattr(p, 'groups'): p.groups = removals.piece_groups(p, reach)
             groups, little = p.groups; every = list(range(len(p.area_of_pieces()))); self._piece_box(p, self.p.part_names[p.id], every, QIcon(self.thumbnail(p, i)), 'whole')
             if len(groups) + bool(little) < 2: continue
             for k, g in enumerate(groups, 1): self._piece_box(p, txt('Main fabric') if k == 1 else txt('Piece {n}', n=k - 1) + self._place_of(p, g), g, self._piece_picture(p, g, i))
@@ -871,8 +871,8 @@ class MainWindow(QMainWindow):
     eraser_size, eraser_mirror, cut_attached, cut_both, pieces = 3., False, True, False, []
     def mark(self):
         """Remove a piece: shows in red what the click has found."""
-        p = self.p.T.component(self.sel[0]); left = self.p.seen_faces(p); self.pieces = tools.piece_at(p, self.sel[1], (.018 if self.p.pack.race == game.BIG else .012) if self.cut_attached else 0., left)
-        if self.cut_both: self.pieces = tools.both_sides(p, self.pieces)
+        p = self.p.T.component(self.sel[0]); left = self.p.seen_faces(p); self.pieces = removals.piece_at(p, self.sel[1], (.018 if self.p.pack.race == game.BIG else .012) if self.cut_attached else 0., left)
+        if self.cut_both: self.pieces = removals.both_sides(p, self.pieces)
         self.marked = p.id, np.isin(p.fabric.lab[p.fabric.w[p.T[:, 0]]], self.pieces); self.l_mark.setText(txt('In red: what will be taken off.')); self.draw()
     def take(self, pieces): self.marked = None; self.v2.point = None; self.do_edit(dict(tool='remove', ids=[self.sel[0]], pieces=pieces))
     def rub_out(self, spot, is_last):
