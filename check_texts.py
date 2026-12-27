@@ -22,7 +22,7 @@ def used_texts():
     [r.setdefault(x, 'interface') for x in ('Every place', 'The same on the other side', 'With the small pieces that touch it', 'Front', 'Back', 'Side', 'Other side', 'Left or right', 'Down or up', 'Back or front', 'Tilt forward or back', 'Turn around itself', 'Tilt sideways', 'Width', 'Height', 'Depth')]
     [r.setdefault(x, 'help_text') for x in ('A 3D studio for fitting, adjusting and exporting outfits.', 'Compare the original and the fitted garment, adjust individual pieces and save your work as a project.', 'This alpha runs locally. Check the result in motion before using the exported outfit.', 'Open source · MIT license', 'Hands', 'Feet')]
     [r.setdefault(x, 'known_bodies') for k in known_bodies.KNOWN for x in (k[2], *k[5:6])]; [r.setdefault(x, 'known_bodies') for x in known_bodies.GAME.values()]; [r.setdefault(x, 'interface') for x in ('All bodies', 'Ready', 'To download', 'Not found', 'Your other bodies', 'free, no account', 'the site may ask you to sign in', 'named by some outfits, no page found')]
-    [r.pop(x, None) for x in ('alpha', 'dimension', 'Gearweave', 'eyebrow', 'phrase', 'brand', 'body_name')]
+    [r.pop(x, None) for x in ('alpha', 'dimension', 'Gearweave', 'eyebrow', 'phrase', 'brand', 'body_name', 'warn')]
     return r
 
 

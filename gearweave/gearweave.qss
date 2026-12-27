@@ -48,3 +48,4 @@ QWidget#body_row {background:#253717;border-radius:9px}
 
 QPushButton#catalogTool {text-align:left;padding:8px 5px;border-radius:6px}
 QLabel#phrase {color:#86efdb;font-size:13px}
+QLabel#warn {color:#2e2106;background:#f2c94c;padding:8px;border-radius:7px}

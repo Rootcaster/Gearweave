@@ -1,7 +1,7 @@
 """User folders and settings."""
 import json, os, re, sys, tempfile
 from pathlib import Path
-VERSION = '0.1.0-alpha.4'
+VERSION = '0.1.0-alpha.5'
 
 
 def _base():
@@ -66,3 +66,9 @@ def guess_folders():
             except OSError: pass
         return ''
     return ok(mods, lambda p: p), ok(game_dir, lambda p: p / 'game/sqpack/ffxiv')
+
+
+def remember(**kw):
+    """Small habits, such as the last folder: if they cannot be written, the work goes on without them."""
+    try: return write_data(**kw)
+    except OSError: return {**read_data(), **kw}

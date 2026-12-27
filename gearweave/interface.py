@@ -1,5 +1,5 @@
 """Gearweave window: a simple path by default, full tools in advanced mode."""
-import json, re, sys, threading, time, traceback, zlib
+import errno, json, re, sys, threading, time, traceback, zlib
 from html import escape
 from pathlib import Path
 from zipfile import BadZipFile
@@ -26,7 +26,8 @@ def reason(e):
     """What to tell the user about an error, in the language of the interface."""
     if isinstance(e, DAMAGED): return txt('This file cannot be read: it is damaged, incomplete or not a mod. Download it again, then try once more.')
     if isinstance(e, FileNotFoundError) and e.filename: return txt('This file no longer exists: {file_path}', file_path=e.filename)
-    if isinstance(e, PermissionError) and e.filename: return txt('Access to this file or folder is denied: {file_path}', file_path=e.filename)
+    if isinstance(e, OSError) and e.errno in (errno.ENOSPC, errno.EDQUOT): return txt('The disk is full. Free some space, then try again.')
+    if isinstance(e, OSError) and e.filename and (isinstance(e, PermissionError) or e.errno == errno.EROFS): return txt('Access to this file or folder is denied: {file_path}', file_path=Path(e.filename).parent if str(e.filename).endswith('.tmp') else e.filename)       # .tmp: the name used while writing says nothing to the user
     return str(e) if isinstance(e, (ValueError, OSError)) else txt('An unexpected problem occurred.')
 
 
@@ -81,8 +82,7 @@ class MainWindow(QMainWindow):
         c = QComboBox(); [c.addItem(n, k) for k, n in LANGUAGES.items()]; c.setCurrentIndex(c.findData(language.code())); c.setAccessibleName('Language'); c.activated.connect(lambda _: self.change_language(c.currentData())); return c
     def change_language(self, l):
         if l == language.code(): return
-        try: config.write_data(language=l)
-        except OSError: pass       # the window changes all the same
+        config.remember(language=l)
         language.choose(l); translate_qt(QApplication.instance()); n = MainWindow(); n.new_version = self.new_version; n.setGeometry(self.geometry()); n.show(); QApplication.instance().main_window = n; self.close(); self.deleteLater()
 
     # ----- background work
@@ -129,7 +129,7 @@ class MainWindow(QMainWindow):
         """Common end of a job. True if the window was waiting for it to close."""
         self.wait_timer.stop()
         self.set_busy(False); self.jobs.remove(t) if t in self.jobs else None
-        if self.closing: self.save_project(); self.close()
+        if self.closing: self.save_project(quiet=True); self.close()
         return self.closing
     def cancel(self):
         self.b_cancel.setEnabled(False); self.l_det.setText(txt('Stopping…'))
@@ -141,10 +141,15 @@ class MainWindow(QMainWindow):
             b.setDetailedText(d)
         self.dialog = b
         b.exec()
+    def keep_settings(self, **kw):
+        """Settings chosen by the user. True if they were written."""
+        try: config.write_data(**kw); return True
+        except OSError as e: self.show_error(txt('Your settings could not be saved.') + '\n\n' + reason(e)); return False
 
     def closeEvent(self, e):
         if any(t.isRunning() for t in self.jobs):       # close by itself as soon as the work is finished or stopped
             self.closing = True; self.cancel(); self.l_info.setText(txt('Gearweave will close as soon as this step is finished.')); self.l_det.setText(txt('Gearweave will close as soon as this step is finished.')); e.ignore(); return
+        if not self.save_or_leave(): self.closing = False; self.l_info.setText(''); e.ignore(); return
         e.accept()
 
     # ----- setup
@@ -156,7 +161,8 @@ class MainWindow(QMainWindow):
     def list_bodies(self):
         f = ', '.join(bodies.Catalogue().known()); self.l_bodies.setText('' if not f else txt('Bodies ready: {items_list}', items_list=f) if bodies.ready() else txt('Added: {items_list}. Now click Read the bodies.', items_list=f))
     def run_setup(self):
-        m, j = self.e_mods.text().strip(), self.e_game.text().strip(); config.write_data(mods=m, game_dir=j); self.run_job(lambda d: bodies.run_setup(m, j, d), lambda r: (self.list_bodies(), self.show_home()), 'Reading the installed bodies')
+        m, j = self.e_mods.text().strip(), self.e_game.text().strip()
+        if self.keep_settings(mods=m, game_dir=j): self.run_job(lambda d: bodies.run_setup(m, j, d), lambda r: (self.list_bodies(), self.show_home()), 'Reading the installed bodies')
     def add_body(self):
         f, _ = QFileDialog.getOpenFileName(self, txt('Choose a body'), str(Path.home()), txt('Penumbra pack (*.pmp)'))
         if f: self.run_job(lambda d: bodies.add_body(f), lambda n: (self.list_bodies(), self.show_bodies() if bodies.ready() else self.go_to(self.p_setup)), 'Reading the installed bodies')       # at the first launch, the bodies are still to be read
@@ -243,7 +249,7 @@ class MainWindow(QMainWindow):
     def wear_set(self): self.outfit = wardrobe.matching(self.outfit, self.wardrobe.every); self.show_slots()
     def take_off(self, place): self.outfit = {p: e for p, e in self.outfit.items() if p != place}; self.show_slots()
     def show_slots(self):
-        empty(self.slots); config.write_data(outfit=[(e['eq'], e['place'], e['variant'], e['icon']) for e in self.outfit.values()])
+        empty(self.slots); config.remember(outfit=[(e['eq'], e['place'], e['variant'], e['icon']) for e in self.outfit.values()])
         for p in PLACES:
             e = self.outfit.get(p); w = next((x for x in self.outfit.values() if p in wardrobe.covered(x)), None); self.slots.addWidget(self._garment(p, e, w))
         self.open_item.setEnabled(bool(self.outfit)); self.b_set.setEnabled(bool(self.outfit) and len(wardrobe.matching(self.outfit, self.wardrobe.every)) > len(self.outfit)); self.l_slots.setText('' if self.outfit else txt('Nothing chosen yet.'))
@@ -338,7 +344,7 @@ class MainWindow(QMainWindow):
 
     def goal(self):
         family = self.c_family.currentData(); names = [f for f, c in self.c_shapes.items() if c.isChecked()]; legs = [t for t, c in self.c_legs.items() if c.isChecked()]; rest = {p: c.currentData() for p, c in self.c_pieces.items()}
-        config.write_data(targets={**(config.read_data().get('targets') or {}), family: dict(top=names, dwn=legs, **rest)}); return project.goal_for(family, names, legs, **{p: t if any(e['title'] == t for e in bodies.Catalogue().offers(p, family)) else None for p, t in rest.items()})
+        config.remember(targets={**(config.read_data().get('targets') or {}), family: dict(top=names, dwn=legs, **rest)}); return project.goal_for(family, names, legs, **{p: t if any(e['title'] == t for e in bodies.Catalogue().offers(p, family)) else None for p, t in rest.items()})
 
     WEARERS = {game.MEN: 'For men of every race except Lalafell, Roegadyn and Hrothgar.', game.BIG: 'For Roegadyn and Hrothgar men.', game.WOMEN: 'For the women of every race except Lalafell.'}
     def show_choices(self):
@@ -434,9 +440,10 @@ class MainWindow(QMainWindow):
         split.setStretchFactor(1,1)
         split.setSizes([265,845,410])
         self.editor_split = split
+        self.l_unsaved = label('', 'warn'); self.unsaved_bar = page(row(self.l_unsaved, make_button('Save again', self.save_project))); self.unsaved_bar.layout().setStretch(0, 1); self.unsaved_bar.layout().setContentsMargins(0, 0, 0, 0); self.unsaved_bar.hide()
         self.pieces_toggle.setChecked(True)
-        w.setLayout(column(self.footer, split, self.toolbar, self.l_info, margin=14,gap=10))
-        w.layout().setStretch(1,1)
+        w.setLayout(column(self.footer, self.unsaved_bar, split, self.toolbar, self.l_info, margin=14,gap=10))
+        w.layout().setStretch(2,1)
 
     def show_outfit(self, p, message=None):
         self.search.clear()
@@ -451,8 +458,7 @@ class MainWindow(QMainWindow):
         self.turn(0)
         self.go_to(self.p_outfit)
         self.refresh()
-        try: p.save_project()
-        except OSError as e: self.show_error(txt('The outfit could not be saved: {reason}', reason=e))
+        self.save_project()
     def show_textures(self, on):
         p = self.p; self.b_references.setChecked(not on); self.b_textures.setChecked(on)
         def ready(r):
@@ -470,15 +476,28 @@ class MainWindow(QMainWindow):
     def turn(self, a):
         y, h = self.FRAME[self.p.pack.race] if self.p else (.80, 1.85); self.cam.yaw, self.cam.pitch, self.cam.cam_height = a, 0., h; self.cam.centre = np.array([0, y, 0]); c, s = np.cos(np.radians(a)), np.sin(np.radians(a)); self.cam.whole = 2.12 * max((np.abs(q.Y[:, 0] * c - q.Y[:, 2] * s).max() for q in self.p.T.part_list), default=0.) if self.p else 0.; self.v1.update(); self.v2.update()
     def leave(self):
+        if not self.save_or_leave(True): return
         if hasattr(self, "timer"): self.timer.stop()
         self.tmp = self.tool = None
-        self.save_project()
         self.sections.button(0).setChecked(True)
         self.library.setCurrentIndex(0)
         self.show_home()
-    def save_project(self):
+    unsaved = ''       # why the last changes are not on the disk
+    def save_project(self, quiet=False):
+        """Write the project. True if it is on the disk. Otherwise the outfit page says so until it is; the first time, a message too, unless quiet."""
+        why = ''
         try: self.p and self.p.save_project()
-        except OSError: pass
+        except (OSError, ValueError) as e: why = reason(e)
+        first = why and not self.unsaved; self.unsaved = why; self.l_unsaved.setText(why and txt('Your changes are not saved.') + ' ' + why); self.unsaved_bar.setVisible(bool(why))
+        if first and not quiet: QTimer.singleShot(0, lambda: self.unsaved and self.show_error(txt('Your changes could not be saved.') + '\n\n' + self.unsaved + '\n\n' + txt('Nothing is lost as long as this window stays open. Once the problem is solved, click “Save again”.')))       # once the outfit is drawn
+        return not why
+    def save_or_leave(self, again=False):
+        """Before leaving an outfit. False: the user stays. again: write it even if the last time went well."""
+        while self.p and (again or self.unsaved) and not self.save_project(quiet=True):
+            b = QMessageBox(QMessageBox.Warning, self.windowTitle(), txt('Your changes could not be saved.') + '\n\n' + self.unsaved, parent=self); b.setInformativeText(txt('If you leave now, the changes made since the last save are lost.')); retry = b.addButton(txt('Save again'), QMessageBox.AcceptRole); out = b.addButton(txt('Leave without saving'), QMessageBox.DestructiveRole); stay = b.addButton(txt('Stay here'), QMessageBox.RejectRole); b.setDefaultButton(retry); b.setEscapeButton(stay); self.dialog = b; b.exec()
+            if b.clickedButton() is out: self.p = None; self.unsaved = ''; self.unsaved_bar.hide()
+            elif b.clickedButton() is not retry: return False
+        return True
 
     def refresh(self):
         """Replay the current edits without running the retired diagnostic panel."""
@@ -878,8 +897,8 @@ class MainWindow(QMainWindow):
         f, _ = QFileDialog.getSaveFileName(self, txt('Create the pack'), str(self.unused_name()), txt('Penumbra pack (*.pmp)'), options=QFileDialog.DontConfirmOverwrite)
         if f: self.write_data(f if f.lower().endswith('.pmp') else f + '.pmp')
     def write_data(self, f):
-        config.write_data(outputs=str(Path(f).parent)); p = self.p
-        def completed(r): p.save_project(); self.go_to(self.p_outfit); b = QMessageBox(QMessageBox.Information, txt('Pack created'), txt('<b>{pack}</b> is ready.<br><br>1. Import it into Penumbra.<br>2. Choose the same chest size as your body.<br>3. Try the outfit while moving.<br><br>If you see a problem, go back to the home page and click “I saw a problem in game”.', pack=Path(r).name), parent=self); d = b.addButton(txt('Open the folder'), QMessageBox.ActionRole); b.addButton(txt('Close'), QMessageBox.AcceptRole); self.dialog = b; b.exec(); b.clickedButton() is d and QDesktopServices.openUrl(QUrl.fromLocalFile(str(Path(r).parent)))
+        config.remember(outputs=str(Path(f).parent)); p = self.p
+        def completed(r): saved = self.save_project(quiet=True); self.go_to(self.p_outfit); b = QMessageBox(QMessageBox.Information, txt('Pack created'), txt('<b>{pack}</b> is ready.<br><br>1. Import it into Penumbra.<br>2. Choose the same chest size as your body.<br>3. Try the outfit while moving.<br><br>If you see a problem, go back to the home page and click “I saw a problem in game”.', pack=Path(r).name), parent=self); saved or b.setInformativeText(txt('The pack is complete, but your project could not be saved.') + '\n\n' + self.unsaved); d = b.addButton(txt('Open the folder'), QMessageBox.ActionRole); b.addButton(txt('Close'), QMessageBox.AcceptRole); self.dialog = b; b.exec(); b.clickedButton() is d and QDesktopServices.openUrl(QUrl.fromLocalFile(str(Path(r).parent)))
         self.run_job(lambda d: p.export_pack(f), completed, 'Creating the pack')
     def about(self):
         dialog = QDialog(self)
@@ -916,7 +935,7 @@ class MainWindow(QMainWindow):
         """Settings: look for a new version now, or once a day when the program opens."""
         self.b_update = make_button('Look for an update', self.look_for_update)
         if updates.in_flatpak(): self.b_update.setText(txt('Open the download page')); return row(self.b_update, None)
-        c = QCheckBox(txt('Look for a new version once a day, when the program opens')); c.setToolTip(txt('Only the list of versions on GitHub is read.')); c.setChecked(config.read_data().get('updates', True) is not False); c.toggled.connect(lambda v: config.write_data(updates=v)); return row(c, None, self.b_update)
+        c = QCheckBox(txt('Look for a new version once a day, when the program opens')); c.setToolTip(txt('Only the list of versions on GitHub is read.')); c.setChecked(config.read_data().get('updates', True) is not False); c.toggled.connect(lambda v: self.keep_settings(updates=v)); return row(c, None, self.b_update)
     def look_for_update(self, manual=True):
         if manual and updates.in_flatpak(): QDesktopServices.openUrl(QUrl(updates.PAGE)); return
         if manual: self.b_update.setEnabled(False); self.b_update.setText(txt('Looking…'))
@@ -941,7 +960,7 @@ class MainWindow(QMainWindow):
         if not d or self.busy or self.closing or not (manual or self.pages.currentWidget() is self.p_home): return
         if QApplication.activeModalWidget() or QApplication.activePopupWidget(): QTimer.singleShot(1000, lambda: self.offer_update(manual)); return
         self.new_version = None; D = QDialog(self); D.setWindowTitle(txt('New version')); D.resize(620, 520); t = QTextBrowser(); t.setOpenExternalLinks(True); t.setMarkdown(d['notes']); size = d['file'] and round(d['file']['size'] / 1000000)
-        def skip(): config.write_data(skipped_version=d['version']); D.reject()
+        def skip(): config.remember(skipped_version=d['version']); D.reject()
         D.setLayout(column(label(txt('{name} {version} is available', name=updates.NAME, version=d['version']), 't'), label(txt('You have version {version}.', version=config.VERSION), 's'), t, label(txt('The file ({size} MB) goes to your downloads folder. The version you are using stays where it is.', size=size) if size else txt('The download page opens in your browser.'), 's'), row(make_button('Skip this version', skip), None, make_button('Later', D.reject), make_button('Download', D.accept, True)), margin=20, gap=12)); self.dialog = D
         if D.exec() != QDialog.Accepted: return
         if not d['file']: QDesktopServices.openUrl(QUrl(d['page'])); return
