@@ -76,7 +76,7 @@ La peau de ton corps revient dessous. Les 26 autres outils déplacent, redimensi
 - Le bord laissé par la gomme suit les triangles du modèle : il peut être en dents de scie.
 - L’aperçu montre une pose au repos. Les défauts qui apparaissent en mouvement ne se voient qu’en jeu.
 
-Un pack existant n’est jamais écrasé. Tout se passe sur ton ordinateur et rien n’est envoyé sur internet ; les liens ouvrent seulement ton navigateur.
+Un pack existant n’est jamais écrasé. Tout se passe sur ton ordinateur. Aucun de tes fichiers n’en sort. Une fois par jour, Gearweave demande à GitHub s’il existe une nouvelle version : tu peux le désactiver dans les réglages. Le Flatpak n’a pas accès à internet, il ne le demande donc jamais.
 
 ## Respecter les auteurs
 

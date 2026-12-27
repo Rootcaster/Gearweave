@@ -1,12 +1,12 @@
 """Gearweave window: a simple path by default, full tools in advanced mode."""
-import json, re, sys, time, traceback
+import json, re, sys, threading, time, traceback
 from html import escape
 from pathlib import Path
 import numpy as np
 from PySide6.QtCore import QBuffer, QEvent, QFile, QLibraryInfo, QLocale, QSize, QStandardPaths, Qt, QThread, QTimer, QTranslator, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QIcon, QPalette, QColor, QPixmap, QSurfaceFormat, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListView, QListWidget, QMainWindow, QMessageBox, QProgressBar, QPushButton, QScrollArea, QSizePolicy, QSlider, QSplitter, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget)
-from . import help_text, config, bodies, geo, illustrations, known_bodies, language, tools, project, renderer, textures, toggles, trims, wardrobe, game
+from . import help_text, config, bodies, geo, illustrations, known_bodies, language, tools, project, renderer, textures, toggles, trims, updates, wardrobe, game
 from .phrases import phrase
 from .texts import TEXTS
 from .bodies import PLACES, menu_order
@@ -58,8 +58,9 @@ def version_text(): return txt('Version {number} · Alpha {alpha}', number=confi
 
 
 class MainWindow(QMainWindow):
+    update_read = Signal(object, bool)
     def __init__(self):
-        super().__init__(); self.setWindowTitle('Gearweave'); self.resize(1320, 860); self.jobs = []; self.p = None; self.busy = False; self.token = 0; self.tmp = None; self.sel = None; self.tool = None; self.hidden_items = set(); self.closing = False; self.outfit = {}; self.marked = None
+        super().__init__(); self.setWindowTitle('Gearweave'); self.resize(1320, 860); self.jobs = []; self.new_version = None; self.update_read.connect(self._update_read); self.p = None; self.busy = False; self.token = 0; self.tmp = None; self.sel = None; self.tool = None; self.hidden_items = set(); self.closing = False; self.outfit = {}; self.marked = None
         self.pages = QStackedWidget(); self.setCentralWidget(self.pages); self.p_setup, self.p_home, self.p_choices, self.p_wait, self.p_outfit, self.p_bodies = [self._page(f) for f in (self._build_setup, self._build_home, self._build_choices, self._build_wait, self._build_outfit, self._build_bodies)]
         for k, f in ((QKeySequence.Undo, self.undo), (QKeySequence.Redo, self.redo)): QShortcut(k, self, f)
         self.show_home() if bodies.ready() else self.go_to(self.p_setup)
@@ -71,7 +72,7 @@ class MainWindow(QMainWindow):
         c = QComboBox(); [c.addItem(n, k) for k, n in LANGUAGES.items()]; c.setCurrentIndex(c.findData(language.code())); c.setAccessibleName('Language'); c.activated.connect(lambda _: self.change_language(c.currentData())); return c
     def change_language(self, l):
         if l == language.code(): return
-        language.choose(l); translate_qt(QApplication.instance()); n = MainWindow(); n.setGeometry(self.geometry()); n.show(); QApplication.instance().main_window = n; self.close(); self.deleteLater()
+        language.choose(l); translate_qt(QApplication.instance()); n = MainWindow(); n.new_version = self.new_version; n.setGeometry(self.geometry()); n.show(); QApplication.instance().main_window = n; self.close(); self.deleteLater()
 
     # ----- background work
     def run_job(self, f, completed, wait_page=None, failed=None, can_cancel=False, estimate=None):
@@ -140,7 +141,7 @@ class MainWindow(QMainWindow):
         m, j = config.guess_folders(); self.e_mods, self.e_game = QLineEdit(m), QLineEdit(j)
         def ch(e, t): return row(e, make_button('Browse…', lambda: (d := QFileDialog.getExistingDirectory(self, txt(t), e.text())) and e.setText(d)))
         self.l_bodies = label('', 's')
-        w.setLayout(column(row(make_button(txt('‹  Clothes'), self.show_home) if bodies.ready() else None, None, self.language_menu()), None, label(txt('Gearweave   /   Settings'), 't'), label('This program fits the clothes of the game to the body you installed. Before you start, it has to read this body on your computer. Nothing is sent over the internet.', 's'), label('<b>Your Penumbra mod folder</b> (it must contain at least one of the supported bodies)'), ch(self.e_mods, 'Penumbra mod folder'), label('<b>Game folder</b> (the one that contains “game”)'), ch(self.e_game, 'Final Fantasy XIV folder'), self.l_bodies, row(make_button('Add a body from a file…', self.add_body, help_text='For a body that is not installed in Penumbra: choose its .pmp file.'), None, make_button('Read the bodies', self.run_setup, True)), None, margin=80, gap=14)); self.list_bodies()
+        w.setLayout(column(row(make_button(txt('‹  Clothes'), self.show_home) if bodies.ready() else None, None, self.language_menu()), None, label(txt('Gearweave   /   Settings'), 't'), label('This program fits the clothes of the game to the body you installed. Before you start, it has to read this body on your computer. None of your files leave your computer.', 's'), label('<b>Your Penumbra mod folder</b> (it must contain at least one of the supported bodies)'), ch(self.e_mods, 'Penumbra mod folder'), label('<b>Game folder</b> (the one that contains “game”)'), ch(self.e_game, 'Final Fantasy XIV folder'), self._build_updates(), self.l_bodies, row(make_button('Add a body from a file…', self.add_body, help_text='For a body that is not installed in Penumbra: choose its .pmp file.'), None, make_button('Read the bodies', self.run_setup, True)), None, margin=80, gap=14)); self.list_bodies()
     def list_bodies(self):
         f = ', '.join(bodies.Catalogue().known()); self.l_bodies.setText('' if not f else txt('Bodies ready: {items_list}', items_list=f) if bodies.ready() else txt('Added: {items_list}. Now click Read the bodies.', items_list=f))
     def run_setup(self):
@@ -247,7 +248,7 @@ class MainWindow(QMainWindow):
             try: d = json.loads(f.read_text(encoding='utf-8'))
             except ValueError: continue
             c = QFrame(); c.setObjectName('c'); n = len(d['edits']); packs = project.created_packs(d); c.setLayout(row(column(label(f'<b>{d['title']}</b>', folded=False), label(' · '.join((d['date'], txt('{n} correction' if n < 2 else '{n} corrections', n=n), txt('{n} pack created' if len(d['exports']) < 2 else '{n} packs created', n=len(d['exports'])) if d.get('exports') else txt('no pack yet'))), 's', False), gap=2), None, make_button('Remove from the list', lambda f=f, t=d['title']: self.remove_outfit(f, t), help_text='Your files are not touched.'), *([make_button('Delete the converted pack…', lambda f=f, l=packs: self.delete_packs(f, l), help_text='Only the pack created by Gearweave. The game is never touched.')] if packs else []), make_button('I saw a problem in game' if d.get('exports') else 'Continue', lambda f=f: self.open_project(f)))); self.recent.addWidget(c)
-        self.recent.addStretch(1); self.go_to(self.p_home)
+        self.recent.addStretch(1); self.go_to(self.p_home); QTimer.singleShot(0, self.offer_update)
     def remove_outfit(self, f, title):
         b = QMessageBox(QMessageBox.Question, 'Gearweave', txt('Remove <b>{title}</b> from the list?', title=escape(title)), parent=self); b.setInformativeText(txt('The packs already created stay on your computer. To correct this outfit again, you will have to convert it again.')); ok = b.addButton(txt('Remove'), QMessageBox.AcceptRole); b.addButton(txt('Cancel'), QMessageBox.RejectRole); self.dialog = b; b.exec()
         if b.clickedButton() is not ok: return
@@ -899,6 +900,45 @@ class MainWindow(QMainWindow):
             self.mode(keep=True)
         t.anchorClicked.connect(url); D.setLayout(column(t, row(None, make_button('Close', D.accept, True)), margin=14)); self.dialog = D; D.exec()
 
+    # ----- new versions
+    def _build_updates(self):
+        """Settings: look for a new version now, or once a day when the program opens."""
+        self.b_update = make_button('Look for an update', self.look_for_update)
+        if updates.in_flatpak(): self.b_update.setText(txt('Open the download page')); return row(self.b_update, None)
+        c = QCheckBox(txt('Look for a new version once a day, when the program opens')); c.setToolTip(txt('Only the list of versions on GitHub is read.')); c.setChecked(config.read_data().get('updates', True) is not False); c.toggled.connect(lambda v: config.write_data(updates=v)); return row(c, None, self.b_update)
+    def look_for_update(self, manual=True):
+        if manual and updates.in_flatpak(): QDesktopServices.openUrl(QUrl(updates.PAGE)); return
+        if manual: self.b_update.setEnabled(False); self.b_update.setText(txt('Looking…'))
+        def work():
+            try: r = updates.look()
+            except Exception as e: r = e
+            try: self.update_read.emit(r, manual)
+            except RuntimeError: pass       # window closed in the meantime
+        threading.Thread(target=work, daemon=True).start()       # never holds back the window, even without internet
+    def _update_read(self, r, manual):
+        if manual: self.b_update.setEnabled(True); self.b_update.setText(txt('Look for an update'))
+        if isinstance(r, Exception):
+            if manual: self.show_error(str(r))
+            return
+        try: d = config.write_data(update_check=time.time())
+        except OSError: d = config.read_data()
+        if manual and not r: b = QMessageBox(QMessageBox.Information, self.windowTitle(), txt('You already have the latest version: {version}.', version=config.VERSION), parent=self); self.dialog = b; b.exec()
+        elif r and (manual or r['version'] != d.get('skipped_version')): self.new_version = r; self.offer_update(manual)
+    def offer_update(self, manual=False):
+        """Show the new version, once. By itself, only on the home page: never over a conversion or an outfit."""
+        d = self.new_version
+        if not d or self.busy or self.closing or not (manual or self.pages.currentWidget() is self.p_home): return
+        if QApplication.activeModalWidget() or QApplication.activePopupWidget(): QTimer.singleShot(1000, lambda: self.offer_update(manual)); return
+        self.new_version = None; D = QDialog(self); D.setWindowTitle(txt('New version')); D.resize(620, 520); t = QTextBrowser(); t.setOpenExternalLinks(True); t.setMarkdown(d['notes']); size = d['file'] and round(d['file']['size'] / 1000000)
+        def skip(): config.write_data(skipped_version=d['version']); D.reject()
+        D.setLayout(column(label(txt('{name} {version} is available', name=updates.NAME, version=d['version']), 't'), label(txt('You have version {version}.', version=config.VERSION), 's'), t, label(txt('The file ({size} MB) goes to your downloads folder. The version you are using stays where it is.', size=size) if size else txt('The download page opens in your browser.'), 's'), row(make_button('Skip this version', skip), None, make_button('Later', D.reject), make_button('Download', D.accept, True)), margin=20, gap=12)); self.dialog = D
+        if D.exec() != QDialog.Accepted: return
+        if not d['file']: QDesktopServices.openUrl(QUrl(d['page'])); return
+        folder = QStandardPaths.writableLocation(QStandardPaths.DownloadLocation) or str(Path.home()); self.run_job(lambda j: updates.download(d, folder, j), self._update_ready, 'Downloading the new version', can_cancel=True)
+    def _update_ready(self, f):
+        self.go_to(self.before); b = QMessageBox(QMessageBox.Information, txt('New version'), txt('<b>{file}</b> is in your downloads folder.', file=escape(f.name)), parent=self); b.setInformativeText(txt('Close this window, then open the new file. Your projects, your bodies and your settings are kept.')); o = b.addButton(txt('Open the folder'), QMessageBox.AcceptRole); b.addButton(txt('Close'), QMessageBox.RejectRole); self.dialog = b; b.exec()
+        if b.clickedButton() is o: QDesktopServices.openUrl(QUrl.fromLocalFile(str(f.parent)))
+
 
 background_render = (.177, .184, .235)
 
@@ -924,5 +964,6 @@ def application(lang=None):
 
 def main(file_path=None, lang=None):
     a = application(lang); a.main_window = f = MainWindow(); f.show()
+    if bodies.ready() and updates.is_due(): f.look_for_update(manual=False)
     if file_path and Path(file_path).is_file() and bodies.ready() and Path(file_path).resolve().parent == config.PROJECTS.resolve(): f.open_project(Path(file_path).resolve())
     return a.exec()

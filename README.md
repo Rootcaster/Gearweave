@@ -76,7 +76,7 @@ The skin of your body comes back below. The other 26 tools move, resize, smooth 
 - The edge left by the eraser follows the triangles of the model: it can be jagged.
 - The preview shows a resting pose. Problems that appear during movement can only be seen in game.
 
-An existing pack is never overwritten. Everything runs on your computer and nothing is sent over the internet; the links only open your browser.
+An existing pack is never overwritten. Everything runs on your computer. None of your files leave it. Once a day, Gearweave asks GitHub whether there is a new version: you can turn this off in the settings. The Flatpak has no internet access, so it never asks.
 
 ## Respect the authors
 

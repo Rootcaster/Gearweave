@@ -76,7 +76,7 @@ Darunter kommt die Haut deines Körpers zurück. Die übrigen 26 Werkzeuge versc
 - Der Rand, den der Radierer hinterlässt, folgt den Dreiecken des Modells und kann gezackt sein.
 - Die Vorschau zeigt eine Ruhehaltung. Fehler, die in Bewegung auftreten, sieht man nur im Spiel.
 
-Ein vorhandenes Paket wird nie überschrieben. Alles läuft auf deinem Computer, nichts wird ins Internet gesendet; die Links öffnen nur deinen Browser.
+Ein vorhandenes Paket wird nie überschrieben. Alles läuft auf deinem Computer. Keine deiner Dateien verlässt ihn. Einmal am Tag fragt Gearweave bei GitHub nach, ob es eine neue Version gibt: Das lässt sich in den Einstellungen abschalten. Das Flatpak hat keinen Internetzugang und fragt deshalb nie nach.
 
 ## Respekt vor den Autoren
 
