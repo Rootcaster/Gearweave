@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 import numpy as np
-from . import config, checks, bodies, game, geo, known_bodies, mdl, opacity, outfit, removals, tools, trims, toggles
+from . import config, checks, bodies, game, geo, known_bodies, mdl, opacity, outfit, removals, sizes, tools, trims, toggles
 from .pack import Pack
 from .outfit import SKIN, Outfit, Shape
 from .language import txt
@@ -31,6 +31,12 @@ class Project:
     def home(self, id, shape_name):
         """The shape whose model this part takes: gloves are the same for everyone, trousers follow the legs, a dress follows both."""
         f0 = self.shape_list[0]; pl = id.split(':')[0]; return Shape(shape_name.chest if self.T.follows_chest(id) else f0.chest, self.T.legs_like.get(pl, {}).get(shape_name.legs, f0.legs))
+    def scope(self, id, shape_name):
+        """Sizes that share the model of this part (or place) with this one: {} when the pack holds a single one for everyone."""
+        like = self.T.legs_like.get(id.split(':')[0], {}); r = {}
+        if len(self.chests()) > 1 and self.T.follows_chest(id): r['chest'] = [shape_name.chest]
+        if len(set(like.values())) > 1: r['legs'] = [l for l in self.legs() if like.get(l) == like.get(shape_name.legs)]
+        return r
     def _list_shapes(self):
         """Shapes to compute, simplest first: every chest, every size of legs, then the pairs that a garment depending on both needs."""
         l = self.legs(); f0 = self.shape(); every = [self.shape(c, g) for g in l for c in self.chests()]; need = {self.home(pl, f) for pl in self.choice for f in every} if len(l) > 1 else set()
@@ -110,6 +116,7 @@ class Project:
             self.setting, self.base, J = before; self.T.J.clear(); self.T.J.update(J)
 
     # ----- history
+    def replay(self, shape_name, X, op): return sizes.apply(self, shape_name, X, op)
     def state(self, shape_name=None, pos=None):
         """Positions after the first edits. The pack holds one model per garment and size it depends on: every shape shows those very models."""
         f = shape_name or self.shape_list[0]; n = self.pos if pos is None else pos
@@ -119,7 +126,7 @@ class Project:
         if f not in home.values(): k = n; X = None       # nothing of its own: made of the garments of the others
         else: k = max((j for g, j in self.cache if g == f and j < n), default=0); X = self.cache.get((f, k), self.base.get(f))
         for j in range(k, n + 1):
-            if j > k: X = tools.apply_edit(self.T, f, X, self.edits[j - 1])
+            if j > k: X = self.replay(f, X, self.edits[j - 1])
             X = put_back(X, j); self.cache[f, j] = X
             for q in [q for q in self.cache if q[0] == f and q[1] < j - 12]: del self.cache[q]
         return X
@@ -170,12 +177,12 @@ class Project:
             b = re.sub(r'[^\w +-]+', ' ', self.pack.title).strip()[:60] or 'outfit'; f = Path(file_path) if file_path else config.PROJECTS / f'{b}.json'; n = 2
             while not file_path and f.exists(): f = config.PROJECTS / f'{b} {n}.json'; n += 1
             self.file_path = f
-        d = dict(version=config.VERSION, title=self.pack.title, clothes=self.pack.clothes, race=self.pack.race, prints=self.prints, goal=goal_names(self.goal), setting=self.setting, edits=self.edits[:self.pos], redo=self.edits[self.pos:], auto=self.auto, part_names={p.id: self.part_names[p.id] for p in self.T.part_list if self.part_names[p.id] != p.title}, exports=self.exports, date=time.strftime('%Y-%m-%d %H:%M'))
+        sizes.keep_former(self.file_path, self.edits); d = dict(version=config.VERSION, format=sizes.format_of(self.edits), title=self.pack.title, clothes=self.pack.clothes, race=self.pack.race, prints=self.prints, goal=goal_names(self.goal), setting=self.setting, edits=self.edits[:self.pos], redo=self.edits[self.pos:], auto=self.auto, part_names={p.id: self.part_names[p.id] for p in self.T.part_list if self.part_names[p.id] != p.title}, exports=self.exports, date=time.strftime('%Y-%m-%d %H:%M'))
         config.write_whole(self.file_path, lambda o: o.write(json.dumps(d, ensure_ascii=False).encode())); return self.file_path
 
     @classmethod
     def open_project(c, file_path, say=lambda x: None):
-        d = json.loads(Path(file_path).read_text(encoding='utf-8'))
+        d = json.loads(Path(file_path).read_text(encoding='utf-8')); sizes.check_format(d)
         s = c(Pack(d['clothes'], d['race']), goal_from(d['goal']), say)
         if s.prints != d['prints']: raise ValueError(txt('The game has changed this garment since the conversion. Convert it again from the home page.'))
         s.setting = d['setting']; s.convert_all(False); s.edits = d['edits'] + d.get('redo', []); s.pos = len(d['edits']); s.auto = d['auto']; s.exports = d.get('exports', []); s.file_path = Path(file_path)
@@ -333,22 +340,22 @@ def _carried(T, j):
     return kept[j]
 
 
-def _now(s, X):
+def _now(s, X, place, shape_name):
     """What is computed once for one state of the outfit: the screen and the export need the same surfaces and the same skin."""
-    h = hashlib.blake2b(repr(sorted(i for o in s.edits[:s.pos] if o['tool'] == 'hide_skin' for i in o['ids'])).encode())
+    h = hashlib.blake2b(repr(sorted(sizes.hiding(s, place, shape_name))).encode())
     for p in s.T.part_list: h.update(np.ascontiguousarray(X[p.id]).tobytes()); h.update(s.faces(p).tobytes())
     kept = s.__dict__.setdefault('skins_made', {}); k = h.digest(); kept[k] = kept.pop(k, None) or {}
     for q in list(kept)[:-6]: del kept[q]
     return kept[k]
 def _new_skin(s, place, shape_name, X, bb, quick=False):
-    now = _now(s, X); k = 'skin', place, shape_name, quick
+    now = _now(s, X, place, shape_name); k = 'skin', place, shape_name, quick
     if k not in now: b = {}; r = _make_skin(s, place, shape_name, X, b, quick, now); now[k] = r, b
     bb |= now[k][1]; return [m.copy() for m in now[k][0]]
 def _make_skin(s, place, shape_name, X, bb, quick, now):
     """Skin of the new body, without what the game had removed under the fabric; it comes back where a piece was taken off. quick: for the preview, leaves the skin nobody can see anyway."""
     T = s.T; skin = T.skins[place]; lighter = s.lightened(place)
     if skin is None and not lighter: return []
-    Sp = geo.Surface(skin['P'], skin['T'], None, .03) if skin is not None else None; fabric = _covered(s, X, place, now); out = []
+    Sp = geo.Surface(skin['P'], skin['T'], None, .03) if skin is not None else None; fabric = _covered(s, X, place, shape_name, now); out = []
     for j, pl in enumerate(bodies.PLACES):
         if pl != place:           # a dress may also carry the legs, trousers may carry the feet
             if pl in s.choice or not (lighter and pl in T.covers[place] or Sp is not None and (Sp.g.closest(T.pieces[j]['P'][::7])[1] < .004).mean() >= .3): continue
@@ -466,14 +473,14 @@ def _tuck(s, X, place, P, T):
     v = Q - start; long = np.linalg.norm(v, axis=1) > deep + .008; v[long] = 0; return P + v[t.w]
 
 
-def _covered(s, X, place, now):
+def _covered(s, X, place, shape_name, now):
     """Surface of the fabric, of the fabric that hides the skin for sure (chosen with "Hide the skin below", or opaque and in the same model), of the fabric before anything was taken off, and of the large pieces that are left (more than 50 cm²: a button does not hide the skin)."""
     P = s.T.part_list; at = np.cumsum([0] + [len(p.Y) for p in P]); Y = np.concatenate([X[p.id] for p in P])
     def surface(name, some):
         """some: one mask of triangles per part."""
         if name not in now: t = np.concatenate([p.T[m] + k for p, m, k in zip(P, some(), at)]); now[name] = geo.Surface(Y, t, None, .02) if len(t) else None
         return now[name]
-    force = {i for o in s.edits[:s.pos] if o['tool'] == 'hide_skin' for i in o['ids']}
+    force = sizes.hiding(s, place, shape_name)
     def opaque():
         for p in P:
             if p.place == place and not hasattr(p, 'opaque'): p.opaque = opacity.opaque(s.pack, p)

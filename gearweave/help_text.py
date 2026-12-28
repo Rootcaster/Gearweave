@@ -9,6 +9,7 @@ def guide():
     lines = ['<h2>Gearweave</h2>', '<p>' + txt('Choose a part in the picture or the list, then select a tool.') + '</p>',
              '<p>' + txt('Click a tool below to open it. Preview the change, then apply it or discard the preview.') + '</p>']
     lines.append('<h3>' + txt('Taking pieces off') + '</h3><p>' + txt('Open <b>Remove pieces</b> and uncheck what you do not want: check it again to put it back. You can also use <b>Remove a piece</b> and click it on the outfit, or rub it with the <b>Eraser</b>. The skin of your body comes back below.') + '</p>')
+    lines.append('<h3>' + txt('Animation') + '</h3><p>' + ' '.join(txt(t) for t in ('Choose an animation below the 3D views: the outfit walks, sits or dances beside the original. The slider stops it at any moment.', 'If something comes through, click on it: the part is selected. Then choose a tool.', 'Animations of the game, read on your computer. The game also makes long fabric, hair and chest sway: this is not shown.')) + '</p>')
     for group, keys in GROUPS.items():
         lines.append('<h3>' + txt(group) + '</h3>')
         for key in keys:

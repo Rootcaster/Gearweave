@@ -58,7 +58,7 @@ class ManualTools(unittest.TestCase):
         w.thumbnail=lambda *args:ui.QPixmap()
         w._drawing=lambda *args:ui.QPixmap()
         w.draw=lambda:None
-        w.p=SimpleNamespace(T=SimpleNamespace(part_list=[self.part]),part_names={self.part.id:'Test'},pos=0)
+        w.p=SimpleNamespace(shape_list=('Medium',), T=SimpleNamespace(part_list=[self.part]),part_names={self.part.id:'Test'},pos=0)
         w.X={self.part.id:self.part.Y}
         w.choose_part(self.part.id)
         w.search.setText(ui.txt(tools.TOOLS['twist'][0]))

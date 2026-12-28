@@ -1,6 +1,6 @@
 """Pages of the programs that fit several bodies: list of the bodies, sizes to convert to, skin that follows the fabric. Used together with window.py."""
 from .widgets import *
-from . import known_bodies
+from . import known_bodies, worn
 
 
 class ToBodies:
@@ -111,15 +111,18 @@ class ToBodies:
         if not self.p or self.closing or self.pages.currentWidget() is not self.p_outfit or not self.computed or self.computed[0] is not self.p: self.l_skin.hide(); return       # nothing on screen yet: refresh() calls again
         f, X = self.shape_name(), self.X; r = self.skins_shown.get(f)
         if self.busy or self.skin_job or self.stroke or self.computed[1] != f or self.skin_rests(): self.skin_wait.start(); return
-        if r and r[0] is X: self.l_skin.hide(); return
-        p, s = self.p, self.p.frozen(); self.l_skin.show(); t = self.skin_job = Job(lambda d: geo.interruptible(d.tick, lambda: project.skin_view(s, f, X)), True)
+        exact = bool(r) and r[0] is X       # the outfit at rest is up to date: an animation, which uncovers more, needs the skin of the pack
+        if exact and (self.moving is None or self.exact): self.l_skin.hide(); return
+        p, s = self.p, self.p.frozen(); self.l_skin.show(); t = self.skin_job = Job(lambda d: geo.interruptible(d.tick, lambda: worn.worn_skin(s, f, X, False) if exact else project.skin_view(s, f, X)), True)
         def ended(skin=None):
             self.skin_job = None
             if self.closing: self.jobs or self.close(); return
-            if skin and p is self.p: self.skins_shown[f] = X, skin; self.draw()
+            if skin is not None and exact: self.put_exact_skin(p, f, X, skin)
+            elif skin and p is self.p: self.skins_shown[f] = X, skin; self.draw()
             self.follow_skin()
         def failed(m, d):
-            if p is self.p: self.skins_shown[f] = X, self._skin()       # not again for this state
+            if exact: self.exact = True
+            elif p is self.p: self.skins_shown[f] = X, self._skin()       # not again for this state
             ended(); self.show_error(m, d)
         t.completed.connect(ended); t.stopped.connect(ended); t.failed.connect(failed); self._guard = getattr(self, '_guard', [])[-6:] + [t]; t.start()
     def stop_skin(self):

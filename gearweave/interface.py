@@ -1,13 +1,14 @@
 """Gearweave window: what is particular to this program. The rest is in window.py and to_bodies.py."""
 from .window import *
 from .to_bodies import *
+from .by_size import *
 from PySide6.QtWidgets import QListView
 from . import game, removals, toggles, wardrobe
 from .bodies import PLACES
 from .pack import NAMES, Pack
 
 
-class MainWindow(ToBodies, Window):
+class MainWindow(BySize, ToBodies, Window):
     def __init__(self):
         super().__init__()
         if bodies.ready() and bodies.outdated() and Path(self.e_mods.text().strip() or '?').is_dir(): self.run_setup()
@@ -132,6 +133,7 @@ class MainWindow(ToBodies, Window):
     def fill_side(self): self.marked = None; self.stroke = None; self.list_pieces(); self.pieces_toggle.setChecked(self.width() >= 1250)
     def dressed(self, q): return pictures.dress(self.p.pack, q)
     def seen_faces(self, p): return p.T[self.p.seen_faces(p)]
+    def skeletons(self): return (f'c{self.p.pack.race}',) * 2
     def skin_rests(self): return self.skin_later.isActive()
     def refresh(self): self.skin_later.stop(); super().refresh()
     def after_replay(self): self.update_pieces()
@@ -147,7 +149,7 @@ class MainWindow(ToBodies, Window):
             if not source and self.stroke and self.stroke.get('gone') is not None and self.stroke['id'] == p.id: seen = seen & ~self.stroke['gone']
             N = geo.normals_of(P, p.T, p.fabric.w); alpha = 0. if p.id in self.hidden_items else 1.; r.append(renderer.RenderItem(P, p.T[seen & ~mark], N, (.62, .62, .62) if self.textured else COLOURS[i % len(COLOURS)], None, alpha, p.id == selected, p.double, p.UV if t else None, t)); cl.append(p.id)
             if mark.any(): r.append(renderer.RenderItem(P, p.T[mark], N, (.95, .16, .22), None, alpha, False, True)); cl.append(p.id)
-        P, F = (c['P'], c['T']) if source else self._skin(); r.append(renderer.RenderItem(P, F, geo.normals_of(P, F, geo.weld_vertices(P)), SKIN)); return r, cl + ['skin']
+        P, F = (c['P'], c['T']) if source else self._skin(); r.append(renderer.RenderItem(P, F, geo.normals_of(P, F, geo.weld_vertices(P)), SKIN)); return self.mark_piece(r, cl + ['skin'], source)
 
     # ----- pieces to take off
     def list_pieces(self):

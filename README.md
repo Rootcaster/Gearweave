@@ -66,7 +66,7 @@ You can also work directly on the outfit:
 - **Remove a piece**: click it, and it turns red before you confirm. The small pieces that touch it, such as buttons and buckles, can go with it.
 - **Eraser**: rub what must go.
 
-The skin of your body comes back below. The other 26 tools move, resize, smooth and sculpt the fabric. You can undo everything.
+The skin of your body comes back below. The other 27 tools move, resize, smooth and sculpt the fabric. You can undo everything. Your corrections apply to every size, unless you tick “Only …” for the size you are looking at.
 
 ## Limits
 
@@ -74,7 +74,7 @@ The skin of your body comes back below. The other 26 tools move, resize, smooth 
 - Lalafell keep the clothes of the game.
 - Hats and jewellery are not converted.
 - The edge left by the eraser follows the triangles of the model: it can be jagged.
-- The preview shows a resting pose. Problems that appear during movement can only be seen in game.
+- The preview can play some of the game’s animations, but long fabrics do not swing there. Check the result in game too.
 
 An existing pack is never overwritten. Everything runs on your computer. None of your files leave it. Once a day, Gearweave asks GitHub whether there is a new version: you can turn this off in the settings. The Flatpak has no internet access, so it never asks.
 

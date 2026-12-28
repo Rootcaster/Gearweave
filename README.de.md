@@ -66,7 +66,7 @@ Du kannst auch direkt am Outfit arbeiten:
 - **Stück entfernen**: Klicke darauf, es wird rot, bevor du bestätigst. Die kleinen Teile, die es berühren, etwa Knöpfe und Schnallen, können mit verschwinden.
 - **Radierer**: Reibe weg, was verschwinden soll.
 
-Darunter kommt die Haut deines Körpers zurück. Die übrigen 26 Werkzeuge verschieben, skalieren, glätten und formen den Stoff. Alles lässt sich rückgängig machen.
+Darunter kommt die Haut deines Körpers zurück. Die übrigen 27 Werkzeuge verschieben, skalieren, glätten und formen den Stoff. Alles lässt sich rückgängig machen. Deine Anpassungen gelten für alle Größen, außer du setzt das Häkchen „Nur …“ für die angezeigte Größe.
 
 ## Grenzen
 
@@ -74,7 +74,7 @@ Darunter kommt die Haut deines Körpers zurück. Die übrigen 26 Werkzeuge versc
 - Lalafell behalten die Kleidung des Spiels.
 - Hüte und Schmuck werden nicht umgewandelt.
 - Der Rand, den der Radierer hinterlässt, folgt den Dreiecken des Modells und kann gezackt sein.
-- Die Vorschau zeigt eine Ruhehaltung. Fehler, die in Bewegung auftreten, sieht man nur im Spiel.
+- Die Vorschau kann einige Animationen des Spiels abspielen, lange Stoffe schwingen dort aber nicht mit. Prüfe das Ergebnis auch im Spiel.
 
 Ein vorhandenes Paket wird nie überschrieben. Alles läuft auf deinem Computer. Keine deiner Dateien verlässt ihn. Einmal am Tag fragt Gearweave bei GitHub nach, ob es eine neue Version gibt: Das lässt sich in den Einstellungen abschalten. Das Flatpak hat keinen Internetzugang und fragt deshalb nie nach.
 

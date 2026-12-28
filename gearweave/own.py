@@ -17,6 +17,7 @@ SHAPE_KEYS = True       # keep the spare vertices with which the game flattens a
 VIEW = .80, 1.85, 1.       # 3D views: height of the centre, height of the picture, size of the original body compared with the new one
 BRUSH = 3.       # Smooth Brush, first size in cm
 PALETTE = ('#131d0c', '#222d19', '#527c33', '#a4c783')       # window, fields, selection, outline of the boxes
+BONES = 'c0201', 'c0201'       # races whose skeletons carry the original and the new outfit, in the animations
 SAY = dict(       # sentences of the window that are not the same in every program
     setup='This program fits the clothes of the game to the body you installed. Before you start, it has to read this body on your computer. None of your files leave your computer.',
     mods_folder='<b>Your Penumbra mod folder</b> (it must contain at least one of the supported bodies)',
