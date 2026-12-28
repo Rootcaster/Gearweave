@@ -1,4 +1,4 @@
-"""What is particular to this program in the tools: the measures of its bodies (m) and the tools that only it has."""
+"""What is particular to this program: the measures of its bodies (m), the tools that only it has, its colours and its sentences."""
 from .language import txt
 AREAS = [('Chest', 1.22), ('Waist', 1.10), ('Hips', .95), ('Knees', .52), ('Hem', .09)]       # height of each region
 LEAN = -100, 100, 10, 'mm', .5; HEM = -100, 100, 10, 'mm', .5; TRAIN = -150, 150, 25, 'mm', .5       # range, first value, unit and step of these tools
@@ -14,6 +14,26 @@ TOOLS = {
 }
 GROUPS = {'Remove': ('remove','erase')}; BRUSHES = 'erase',
 SHAPE_KEYS = True       # keep the spare vertices with which the game flattens a garment below another
+VIEW = .80, 1.85, 1.       # 3D views: height of the centre, height of the picture, size of the original body compared with the new one
+BRUSH = 3.       # Smooth Brush, first size in cm
+PALETTE = ('#131d0c', '#222d19', '#527c33', '#a4c783')       # window, fields, selection, outline of the boxes
+SAY = dict(       # sentences of the window that are not the same in every program
+    setup='This program fits the clothes of the game to the body you installed. Before you start, it has to read this body on your computer. None of your files leave your computer.',
+    mods_folder='<b>Your Penumbra mod folder</b> (it must contain at least one of the supported bodies)',
+    read_bodies='Read the bodies',
+    home='‹  Clothes',
+    delete_pack='Delete the converted pack…',
+    delete_hint='Only the pack created by Gearweave. The game is never touched.',
+    removed='The packs already created stay on your computer. To correct this outfit again, you will have to convert it again.',
+    trash='They go to the trash. The outfit in this list and what is already installed in Penumbra are not touched.',
+    textures='The real colours of the game. The skin stays plain, and dyes are not shown.',
+    start='Uncheck a piece on the left to take it off. For the other tools, choose a part.',
+    created='<b>{pack}</b> is ready.<br><br>1. Import it into Penumbra.<br>2. Choose the same chest size as your body.<br>3. Try the outfit while moving.<br><br>If you see a problem, go back to the home page and click “I saw a problem in game”.',
+    version='Version {number} · Alpha {alpha}',
+    bodies='Bodies',
+    bodies_intro='Gearweave needs at least one of these bodies. To add one, download it from its page, then install it in Penumbra or add its file here.',
+    bodies_hint='The bodies Gearweave knows, with a dot: ready or to download.',
+)
 
 
 def title(op): return txt('Put back') if op.get('back') else ''       # another name for an edit in the history
