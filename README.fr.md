@@ -68,7 +68,7 @@ Tu peux aussi agir directement sur la tenue :
 - **Enlever un morceau** : clique dessus, il devient rouge avant que tu confirmes. Les petits éléments qui le touchent, comme les boutons et les boucles, peuvent partir avec lui.
 - **Gomme** : frotte ce qui doit disparaître.
 
-La peau de ton corps revient dessous. Les 27 autres outils déplacent, redimensionnent, lissent et sculptent le tissu. Tu peux tout annuler. Tes retouches valent pour toutes les tailles, sauf si tu coches « … seulement » pour la taille affichée.
+La peau de ton corps revient dessous. Les 28 autres outils déplacent, redimensionnent, lissent et sculptent le tissu. Tu peux tout annuler. Tes retouches valent pour toutes les tailles, sauf si tu coches « … seulement » pour la taille affichée.
 
 ## Limites
 

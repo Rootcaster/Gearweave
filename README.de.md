@@ -68,7 +68,7 @@ Du kannst auch direkt am Outfit arbeiten:
 - **Stück entfernen**: Klicke darauf, es wird rot, bevor du bestätigst. Die kleinen Teile, die es berühren, etwa Knöpfe und Schnallen, können mit verschwinden.
 - **Radierer**: Reibe weg, was verschwinden soll.
 
-Darunter kommt die Haut deines Körpers zurück. Die übrigen 27 Werkzeuge verschieben, skalieren, glätten und formen den Stoff. Alles lässt sich rückgängig machen. Deine Anpassungen gelten für alle Größen, außer du setzt das Häkchen „Nur …“ für die angezeigte Größe.
+Darunter kommt die Haut deines Körpers zurück. Die übrigen 28 Werkzeuge verschieben, skalieren, glätten und formen den Stoff. Alles lässt sich rückgängig machen. Deine Anpassungen gelten für alle Größen, außer du setzt das Häkchen „Nur …“ für die angezeigte Größe.
 
 ## Grenzen
 
