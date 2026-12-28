@@ -4,10 +4,12 @@
 
 **English** · [Français](README.fr.md) · [Deutsch](README.de.md)
 
+[Website](https://rootcaster.github.io/Gearweave/) · [Download](https://github.com/Rootcaster/Gearweave/releases)
+
 Gearweave fits the **clothes of Final Fantasy XIV itself** to the body you installed, for men or for women, and creates a Penumbra pack (`.pmp`). You can also take pieces off: a pouch, a collar, a sleeve, the bottom of a coat. You do not need Blender or any 3D knowledge.
 
 > [!WARNING]
-> **This is an alpha, with many bugs.** Look at the result in motion before using it.
+> **Still in development, with many bugs.** Look at the result in motion before using it.
 >
 > If a garment converts badly, [tell me its name](https://github.com/Rootcaster/Gearweave/issues/new?template=mod.yml).
 
@@ -66,7 +68,7 @@ You can also work directly on the outfit:
 - **Remove a piece**: click it, and it turns red before you confirm. The small pieces that touch it, such as buttons and buckles, can go with it.
 - **Eraser**: rub what must go.
 
-The skin of your body comes back below. The other 27 tools move, resize, smooth and sculpt the fabric. You can undo everything. Your corrections apply to every size, unless you tick “Only …” for the size you are looking at.
+The skin of your body comes back below. The other 28 tools move, resize, smooth and sculpt the fabric. You can undo everything. Your corrections apply to every size, unless you tick “Only …” for the size you are looking at.
 
 ## Limits
 

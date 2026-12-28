@@ -34,6 +34,6 @@ def about():
 ABOUT = (
     'A 3D studio for fitting, adjusting and exporting outfits.',
     'Compare the original and the fitted garment, adjust individual pieces and save your work as a project.',
-    'This alpha runs locally. Check the result in motion before using the exported outfit.',
+    'The program runs on your computer. Check the result in motion before using the exported outfit.',
     'Open source · MIT license',
 )

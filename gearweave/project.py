@@ -19,6 +19,7 @@ def code_digest():
 
 
 class Project:
+    name = ''       # given by the user to a copy of a project
     def __init__(self, pack, goal=None, say=lambda x: None):
         """pack: see pack.Pack. goal: see goal_for."""
         goal = goal or default_goal(pack.race); self.pack = pack; self.goal = goal; self.shape_list = tuple(self.shape(c) for c in goal['top']); self.choice = dict.fromkeys(pack.options, 0); self.say = say
@@ -177,7 +178,7 @@ class Project:
             b = re.sub(r'[^\w +-]+', ' ', self.pack.title).strip()[:60] or 'outfit'; f = Path(file_path) if file_path else config.PROJECTS / f'{b}.json'; n = 2
             while not file_path and f.exists(): f = config.PROJECTS / f'{b} {n}.json'; n += 1
             self.file_path = f
-        sizes.keep_former(self.file_path, self.edits); d = dict(version=config.VERSION, format=sizes.format_of(self.edits), title=self.pack.title, clothes=self.pack.clothes, race=self.pack.race, prints=self.prints, goal=goal_names(self.goal), setting=self.setting, edits=self.edits[:self.pos], redo=self.edits[self.pos:], auto=self.auto, part_names={p.id: self.part_names[p.id] for p in self.T.part_list if self.part_names[p.id] != p.title}, exports=self.exports, date=time.strftime('%Y-%m-%d %H:%M'))
+        sizes.keep_former(self.file_path, self.edits); d = dict(version=config.VERSION, format=sizes.format_of(self.edits), title=self.pack.title, name=self.name, clothes=self.pack.clothes, race=self.pack.race, prints=self.prints, goal=goal_names(self.goal), setting=self.setting, edits=self.edits[:self.pos], redo=self.edits[self.pos:], auto=self.auto, part_names={p.id: self.part_names[p.id] for p in self.T.part_list if self.part_names[p.id] != p.title}, exports=self.exports, date=time.strftime('%Y-%m-%d %H:%M'))
         config.write_whole(self.file_path, lambda o: o.write(json.dumps(d, ensure_ascii=False).encode())); return self.file_path
 
     @classmethod
@@ -185,7 +186,7 @@ class Project:
         d = json.loads(Path(file_path).read_text(encoding='utf-8')); sizes.check_format(d)
         s = c(Pack(d['clothes'], d['race']), goal_from(d['goal']), say)
         if s.prints != d['prints']: raise ValueError(txt('The game has changed this garment since the conversion. Convert it again from the home page.'))
-        s.setting = d['setting']; s.convert_all(False); s.edits = d['edits'] + d.get('redo', []); s.pos = len(d['edits']); s.auto = d['auto']; s.exports = d.get('exports', []); s.file_path = Path(file_path)
+        s.setting = d['setting']; s.convert_all(False); s.edits = d['edits'] + d.get('redo', []); s.pos = len(d['edits']); s.auto = d['auto']; s.exports = d.get('exports', []); s.file_path = Path(file_path); s.name = d.get('name', '')
         s.part_names.update({k: v for k, v in d['part_names'].items() if k in s.part_names}); return s
 
     def body_name(self):

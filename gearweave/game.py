@@ -1,5 +1,5 @@
 """Clothes of the game itself: names, models, variants. Everything is read from the game folder of the user, nothing is ever written there."""
-import functools, struct
+import functools, re, struct
 from collections import Counter
 import numpy as np
 from . import config, language, mdl, sqpack
@@ -34,6 +34,9 @@ def icon(n): return f'ui/icon/{n // 1000 * 1000:06}/{n:06}.tex'
 
 
 @functools.lru_cache(4)
+def plain_name(b):
+    """A name without the codes that the game keeps inside its texts (02, kind, length, content, 03): a place where a long word may be cut, a space that never breaks, italics."""
+    return ' '.join(re.sub(rb'\x02([^\x00])([\x01-\xcf]).*?\x03', lambda m: b' ' if m[1] == b'\x1d' else b'', b, flags=re.S).decode('utf-8', 'replace').split())
 def items(lang=None):
     """Every garment of the game worn on the body, one entry per name and model: dict(name, place, eq, variant, category)."""
     rows = list(_rows('Item', lang or language.code())); c = rows[0][3]; texts = sorted(o for t, o in c if t == 0); name_at = texts[3] if len(texts) > 3 else texts[-1]; model_at = min(o for t, o in c if t in (10, 11)); models = [struct.unpack_from('>Q', r[1], model_at)[0] for r in rows]
@@ -44,7 +47,7 @@ def items(lang=None):
     for (_, d, s, _), m in zip(rows, models):
         place = PLACE_OF.get(d[slot_at]); eq = m & 0xffff
         if not place or not eq: continue
-        o = struct.unpack_from('>I', d, name_at)[0]; name = s[o:s.find(b'\0', o)].decode('utf-8', 'replace').strip()
+        o = struct.unpack_from('>I', d, name_at)[0]; name = plain_name(s[o:s.find(b'\0', o)])
         if name: r.setdefault((name, place, eq), dict(name=name, place=place, eq=f'e{eq:04}', variant=m >> 16 & 0xffff, category=d[slot_at], icon=struct.unpack_from('>H', d, icon_at)[0]))
     n = Counter((e['eq'], e['place']) for e in r.values())
     for e in r.values(): e['shared'] = n[e['eq'], e['place']] - 1       # other garments that use the same model: they change too

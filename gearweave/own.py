@@ -30,7 +30,6 @@ SAY = dict(       # sentences of the window that are not the same in every progr
     textures='The real colours of the game. The skin stays plain, and dyes are not shown.',
     start='Uncheck a piece on the left to take it off. For the other tools, choose a part.',
     created='<b>{pack}</b> is ready.<br><br>1. Import it into Penumbra.<br>2. Choose the same chest size as your body.<br>3. Try the outfit while moving.<br><br>If you see a problem, go back to the home page and click “I saw a problem in game”.',
-    version='Version {number} · Alpha {alpha}',
     bodies='Bodies',
     bodies_intro='Gearweave needs at least one of these bodies. To add one, download it from its page, then install it in Penumbra or add its file here.',
     bodies_hint='The bodies Gearweave knows, with a dot: ready or to download.',

@@ -4,10 +4,12 @@
 
 [English](README.md) · [Français](README.fr.md) · **Deutsch**
 
+[Website](https://rootcaster.github.io/Gearweave/) · [Herunterladen](https://github.com/Rootcaster/Gearweave/releases)
+
 Gearweave passt die **Kleidung aus Final Fantasy XIV selbst** an den Körper an, den du installiert hast, männlich oder weiblich, und erstellt ein Penumbra-Paket (`.pmp`). Du kannst auch Stücke entfernen: eine Tasche, einen Kragen, einen Ärmel, den unteren Teil eines Mantels. Blender oder 3D-Kenntnisse brauchst du nicht.
 
 > [!WARNING]
-> **Das ist eine Alpha mit vielen Fehlern.** Sieh dir das Ergebnis in Bewegung an, bevor du es benutzt.
+> **Noch in Entwicklung, mit vielen Fehlern.** Sieh dir das Ergebnis in Bewegung an, bevor du es benutzt.
 >
 > Wenn sich ein Kleidungsstück schlecht umwandeln lässt, [nenn mir seinen Namen](https://github.com/Rootcaster/Gearweave/issues/new?template=mod.yml).
 

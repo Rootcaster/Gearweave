@@ -1,5 +1,5 @@
 """Quick checks without any body, mod or game file: history, menus of the pack, races, clothes, pieces taken off, layers and skin. Usage: python check_project.py"""
-import json, struct, tempfile, unittest
+import json, re, struct, tempfile, unittest
 import numpy as np
 from types import SimpleNamespace
 from pathlib import Path
@@ -360,6 +360,11 @@ class Checks(unittest.TestCase):
         from gearweave import wardrobe
         w = wardrobe.Wardrobe(); w.fill([dict(name=n, place=p, category=0) for n, p in (('Bas-de-corps d’œuvre', 'dwn'), ('Épée brodée', 'top'), ('Veste brodée', 'top'))]); self.assertEqual([w.search(*x) for x in (('', ''), ('oeuvre bas', ''), ('BRODEE', ''), ('brodee ep', 'top'), ('brodée', 'dwn'))], [3, 1, 2, 1, 0])
 
+    def test_names_without_codes(self):
+        """The game cuts long words and binds others with codes: the name shown and searched has none of them."""
+        from gearweave import game
+        for b, name in ((b'Chemise\x02\x1d\x01\x03traditionnelle', 'Chemise traditionnelle'), (b'Panzer\x02\x16\x01\x03handschuhe', 'Panzerhandschuhe'), (b'\x02\x1a\x02\x02\x03Gration\x02\x1a\x02\x01\x03', 'Gration'), ('Épée brodée '.encode(), 'Épée brodée')): self.assertEqual(game.plain_name(b), name)
+
     def pieces(self):
         """A coat (0) with a buckle close to it (1), a pouch on that buckle (2), its twin buckle (3), and a hood as large as half the coat (4)."""
         from gearweave import geo
@@ -419,11 +424,13 @@ class Checks(unittest.TestCase):
         for f in ({M: mtrl, N: tex(120)}, {M: mtrl}, {N: tex(255)}, {M: mtrl.replace(b'character.shpk', b'characterglass'), N: tex(255)}): self.assertFalse(ask(f))
         self.assertFalse(ask({M: mtrl, N: tex(255)}, ('atr_tv_a',)))
 
-    def test_patch_notes_of_this_version(self):
-        """Every version comes with its own patch notes, in the three languages: GitHub shows them on the release page."""
-        from gearweave import config
-        s = (Path(__file__).parent / 'packaging' / 'release_notes.md').read_text(encoding='utf-8'); self.assertEqual(s.splitlines()[0], f'# Patch notes · {config.VERSION}')
+    def test_notes_of_this_version(self):
+        """Every version has its patch notes in the three languages, shown by GitHub on its page, and its place in the changelog and in the application sheet."""
+        from gearweave import config, updates
+        d = Path(__file__).parent; s = (d / 'packaging' / 'release_notes.md').read_text(encoding='utf-8'); self.assertEqual(s.splitlines()[0], f'# Patch notes · {config.VERSION}'); self.assertIsNotNone(updates.version_key(config.VERSION))
         for l in ('English', 'Français', 'Deutsch'): self.assertIn('\n- ', s.split(f'\n## {l}\n')[1].split('\n## ')[0], l)
+        self.assertIn(f'version="{config.VERSION.replace("-", "~")}"', (d / 'packaging' / 'io.github.rootcaster.Gearweave.metainfo.xml').read_text(encoding='utf-8'))
+        c = (d / 'CHANGELOG.md').read_text(encoding='utf-8'); self.assertEqual(re.findall(r'(?m)^## \[(\d[^]]*)\]', c)[0], config.VERSION); self.assertIn(f'\n[{config.VERSION}]: ', c)
 
 
 if __name__ == '__main__': unittest.main()
