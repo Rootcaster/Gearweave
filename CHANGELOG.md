@@ -12,6 +12,7 @@ Patch notes in English, French and German: [releases](https://github.com/Rootcas
 
 - History, on the left of the workshop: click a step to go back to it, or to restore it.
 - “Reuse values”: a tool can start from the values of its last correction on the same part.
+- The mouse pointer becomes a brush while a brush is used.
 
 ### Changed
 
