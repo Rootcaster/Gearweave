@@ -219,7 +219,7 @@ class MainWindow(BySize, ToBodies, Window):
     def rub_out(self, spot, is_last):
         """Eraser: the triangles under the brush disappear at once; the skin comes back when the button is released."""
         if not is_last:
-            id, v, P = spot; p = self.p.T.component(id)
+            id, v, P = spot; P = self.at_rest(id, v, P); p = self.p.T.component(id)
             if self.stroke is None: self.stop_skin(); self.stroke = dict(id=id, vertex=v, gone=np.zeros(len(p.T), bool), middle=self.X[id][p.T].mean(1))
             for m in ([1, -1] if self.inputs['mirror'].isChecked() else [1]): self.stroke['gone'] |= np.linalg.norm(self.stroke['middle'] - P * [m, 1, 1], axis=1) < self.inputs['r'].value() / 100
             self.draw(); return
