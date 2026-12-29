@@ -11,7 +11,7 @@ class ToBodies:
     def _build_more(self): super()._build_more(); self.p_bodies = self._page(self._build_bodies); self.list_bodies()
     def _setup_lines(self): self.l_bodies = label('', 's'); return [self.l_bodies]
     def _setup_buttons(self): return [make_button('Add a body from a file…', self.add_body, help_text='For a body that is not installed in Penumbra: choose its .pmp file.')]
-    def _home_buttons(self): return [make_button('Bodies', self.show_bodies, help_text=own.SAY['bodies_hint'])]
+    def _home_buttons(self): return [make_button('Bodies', self.show_bodies, help_text=own.SAY['bodies_hint']), *getattr(super(), '_home_buttons', lambda: [])()]
     def list_bodies(self):
         f = ', '.join(self.known()); self.l_bodies.setText('' if not f else txt('Bodies ready: {items_list}', items_list=f) if bodies.ready() else txt('Added: {items_list}. Now click Read the bodies.', items_list=f))
     def add_body(self):

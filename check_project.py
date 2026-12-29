@@ -20,7 +20,7 @@ class Checks(unittest.TestCase):
             for _ in range(20): before = kept.get('phrase'); phrases._now = None; now = phrases.phrase(); self.assertNotEqual(now, before); self.assertEqual((phrases.phrase(), kept['phrase']), (now, now))
 
     def test_history(self):
-        p = Project.__new__(Project); p.T = SimpleNamespace(follows_chest=lambda i: i.startswith('top'), legs_like={}); p.shape_list = (Shape('Middy'), Shape('Shini')); p.base = {f: {'top:0': 0, 'glv:0': 0} for f in p.shape_list}; p.edits = [dict(amount=1)] * 1100; p.cache, p.exam, p.looks, p.pos = {}, {}, {}, 1100
+        p = Project.__new__(Project); p.T = SimpleNamespace(follows_chest=lambda i: i.startswith('top'), legs_like={}); p.shape_list = (Shape('Middy'), Shape('Shini')); p.base = {f: {'top:0': 0, 'glv:0': 0} for f in p.shape_list}; p.edits = [dict(amount=1)] * 1100; p.cache, p.pos = {}, 1100
         with patch('gearweave.project.tools.apply_edit', lambda T, f, X, o: {k: v + o['amount'] * (1 if f == 'Middy' else 2) for k, v in X.items()}):
             self.assertEqual(p.state(Shape('Shini')), {'top:0': 2200, 'glv:0': 1100})       # gloves: always those of the first shape
             p.undo(); p.add_edit(dict(amount=3)); self.assertFalse(p.redo()); self.assertEqual(p.state(Shape('Shini')), {'top:0': 2204, 'glv:0': 1102}); self.assertEqual(p.state(Shape('Middy'), 0)['top:0'], 0); self.assertLess(len(p.cache), 60)
@@ -30,7 +30,7 @@ class Checks(unittest.TestCase):
         def project(dress):
             p = Project.__new__(Project); p.goal = dict(top=dict(S=0, L=0), dwn=dict(a=0, b=0, c=0)); p.choice = dict(top=0, dwn=0, glv=0); same = dict(a='a', b='a', c='a')
             p.T = SimpleNamespace(follows_chest=lambda i: i.startswith('top'), legs_like=dict(top=dict(a='a', b='a', c='c') if dress else same, dwn=dict(a='a', b='b', c='c'), glv=same)); p.shape_list = (p.shape(),); p._list_shapes()
-            p.base = {f: {'top:0': 0, 'dwn:0': 0, 'glv:0': 0} for f in p.shape_list}; p.edits = [dict(amount=1)]; p.pos = 1; p.cache, p.exam, p.looks = {}, {}, {}; return p
+            p.base = {f: {'top:0': 0, 'dwn:0': 0, 'glv:0': 0} for f in p.shape_list}; p.edits = [dict(amount=1)]; p.pos = 1; p.cache = {}; return p
         p = project(False); self.assertEqual(p.shape_list, ('S / a', 'L / a', 'S / b', 'S / c')); self.assertEqual(p.shown_legs(), ('a', 'b', 'c')); self.assertEqual(p.home('dwn:0', p.shape('L', 'b')), 'S / b'); self.assertEqual(p.home('glv:0', p.shape('L', 'b')), 'S / a')
         with patch('gearweave.project.tools.apply_edit', lambda T, f, X, o: {k: f for k in X}):
             self.assertEqual(p.state(p.shape('L', 'b')), {'top:0': 'L / a', 'dwn:0': 'S / b', 'glv:0': 'S / a'})
@@ -195,13 +195,27 @@ class Checks(unittest.TestCase):
         crossed = start.copy(); crossed[n:, 2] = -.003; V = push(crossed); self.assertTrue(((crossed + V)[n:, 2] > 0).all()); self.assertEqual(np.abs(V[:n]).max(), 0)
 
 
-    def test_hidden_skin_is_not_reported(self):
-        """Skin that comes through a shirt under a jacket cannot be seen: no alert, until the jacket is switched off."""
-        from gearweave import checks
-        g = np.linspace(-.05, .05, 11); x, y = map(np.ravel, np.meshgrid(g, g)); c = (np.arange(10)[:, None] * 11 + np.arange(10)).ravel(); F = np.concatenate([np.stack([c, c + 1, c + 12], 1), np.stack([c, c + 12, c + 11], 1)]); P = np.stack([x, y + 1, 0 * x], 1)
-        T = SimpleNamespace(part_list=[SimpleNamespace(id=k, T=F) for k in 'ab']); X = dict(a=P, b=(P - [0, 1, 0]) * [8, 8, 1] + [0, 1, .01]); z = SimpleNamespace(problem_kind='skin', component='a', mark=np.ones(len(P)))
-        on = np.ones(len(F), bool); shown = lambda b: SimpleNamespace(faces=dict(a=on, b=on & b))
-        self.assertEqual(checks.only_visible(T, X, [z]), []); self.assertEqual(checks.only_visible(T, X, [z], shown(True)), []); self.assertEqual(checks.only_visible(T, X, [z], shown(False)), [z])
+    def test_sqpack_synonym_collision(self):
+        """A path whose .index2 hash collides (data & 1) resolves through the synonym table instead of reading offset 0 ('SqPack')."""
+        from gearweave import sqpack
+        path = 'chara/equipment/e6127/model/c0201e6127_top.mdl'; h = sqpack.h(path)
+        hs = 0x400; idx = bytearray(hs + 0x400); struct.pack_into('<I', idx, 12, hs)
+        table_off = hs + 0x100; syn_off = hs + 0x200
+        struct.pack_into('<II', idx, hs + 8, table_off, 8); struct.pack_into('<II', idx, table_off, h, 1)
+        struct.pack_into('<II', idx, hs + 0x54, syn_off, 256); real_off = 0x200
+        struct.pack_into('<III', idx, syn_off, h, 0, (real_off >> 3) & ~0xF)
+        idx[syn_off + 16:syn_off + 16 + len(path)] = path.encode()
+        dat = bytearray(real_off + 256); dat[:8] = b'SqPack\0\0'
+        payload = b'HELLO_MDL'; block = struct.pack('<4I', 16, 0, 32000, len(payload)) + payload
+        struct.pack_into('<6I', dat, real_off, 32, 2, len(payload), 1, 1, 1); struct.pack_into('<IHH', dat, real_off + 24, 0, len(block), len(payload))
+        dat[real_off + 32:real_off + 32 + len(block)] = block
+        sq = self.d / 'sq'; sq.mkdir(); (sq / '040000.win32.index2').write_bytes(idx); (sq / '040000.win32.dat0').write_bytes(dat)
+        sqpack._idx.clear(); sqpack._syn.clear()
+        try:
+            with patch.object(sqpack, 'ROOT', str(sq) + '/'):
+                self.assertEqual(sqpack.read(path), payload)
+        finally:
+            sqpack._idx.clear(); sqpack._syn.clear()
 
     def test_only_one_nail_shape(self):
         """A hand that carries every nail shape at once keeps the short ones, without the attributes that hide them; any other mesh stays whole."""

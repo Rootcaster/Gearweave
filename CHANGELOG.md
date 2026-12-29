@@ -6,6 +6,13 @@ Patch notes in English, French and German: [releases](https://github.com/Rootcas
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-29
+
+### Fixed
+
+- Garments of the game whose path shares its index entry with another one (“type 27491”) are read correctly, without the peak of memory.
+- Changing the language saves the open project first, then opens it again.
+
 ## [0.3.0] - 2026-12-29
 
 ### Added
@@ -104,7 +111,8 @@ Patch notes in English, French and German: [releases](https://github.com/Rootcas
 - Search by name with icons, and matching set in one click.
 - Removal of pieces, and eraser: the skin of the body comes back below.
 
-[Unreleased]: https://github.com/Rootcaster/Gearweave/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Rootcaster/Gearweave/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/Rootcaster/Gearweave/releases/tag/v0.3.1
 [0.3.0]: https://github.com/Rootcaster/Gearweave/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Rootcaster/Gearweave/releases/tag/v0.2.0
 [0.1.0-alpha.8]: https://github.com/Rootcaster/Gearweave/releases/tag/v0.1.0-alpha.8

@@ -24,7 +24,7 @@ class Project:
         """pack: see pack.Pack. goal: see goal_for."""
         goal = goal or default_goal(pack.race); self.pack = pack; self.goal = goal; self.shape_list = tuple(self.shape(c) for c in goal['top']); self.choice = dict.fromkeys(pack.options, 0); self.say = say
         if any(e['race'] != pack.race for e in pieces_of(goal)): raise ValueError(txt('This body is not for the same sex as the clothes.'))
-        self.T = Outfit(pack, goal, say); self.base = {}; self.edits = []; self.pos = 0; self.cache = {}; self.auto = []; self.file_path = None; self.exam, self.looks = {}, {}; self.setting = [1., 1.]; self.part_names = {p.id: p.title for p in self.T.part_list}; self.exports = []; self.prints = {p: pack.fingerprint(p) for p in self.choice}; self._faces = {}
+        self.T = Outfit(pack, goal, say); self.base = {}; self.edits = []; self.pos = 0; self.cache = {}; self.auto = []; self.file_path = None; self.setting = [1., 1.]; self.part_names = {p.id: p.title for p in self.T.part_list}; self.exports = []; self.prints = {p: pack.fingerprint(p) for p in self.choice}; self._faces = {}
 
     def chests(self): return tuple(self.goal['top'])
     def legs(self): return tuple(self.goal['dwn'])
@@ -62,7 +62,7 @@ class Project:
                 base = {s: {p.id: z[f'{s} {p.id}'] for p in self.T.part_list} for s in self.shape_list}; J = {s: z[f'{s} J'] for s in self.shape_list}; seen = {p.id: z[f'seen {p.id}'] for p in self.T.part_list if f'seen {p.id}' in z}
             if any(base[s][p.id].shape != p.Y.shape for s in base for p in self.T.part_list) or any(len(j) != len(self.T.Y) for j in J.values()): raise ValueError
         except (OSError, ValueError, KeyError, TypeError, EOFError, BadZipFile, zlib.error): self.setting = before; return False
-        self.base = base; self.T.J.update(J); self.T.__dict__.setdefault('seen', {}).update(seen); self.edits = edits; self.pos = len(edits); self.auto = auto; self.cache = {}; self.exam, self.looks = {}, {}
+        self.base = base; self.T.J.update(J); self.T.__dict__.setdefault('seen', {}).update(seen); self.edits = edits; self.pos = len(edits); self.auto = auto; self.cache = {}
         for x in (f, g):
             try: x and os.utime(x)
             except OSError: pass
@@ -93,7 +93,7 @@ class Project:
         if self._load_result(auto_fix): return self
         start = list(self.setting) if auto_fix else None
         if len(self.legs()) > 1: self.say(txt('Comparing the sizes of legs')); self.T.compare_legs([self.shape(legs=l) for l in self.legs()]); self._list_shapes()
-        f0 = self.shape_list[0]; self.say(txt('Fitting to the {shape_name} body', shape_name=f0)); self.base = {f0: self._reshape(f0, f0)}; self.edits = []; self.pos = 0; self.cache = {}; self.exam, self.looks = {}, {}; self.auto = []
+        f0 = self.shape_list[0]; self.say(txt('Fitting to the {shape_name} body', shape_name=f0)); self.base = {f0: self._reshape(f0, f0)}; self.edits = []; self.pos = 0; self.cache = {}; self.auto = []
         for f in self.shape_list[1:]: self.say(txt('Fitting to the {shape_name} body', shape_name=f)); self.T.field(f); self.T.target(f)
         progress(.3); self._other_shapes(); progress(.5)
         if auto_fix: self._choose_setting(); progress(.9)
@@ -133,8 +133,7 @@ class Project:
         return X
     def _forget(self):
         """Drop results that belong to edits that no longer exist."""
-        for c in (self.cache, self.exam, self.looks):
-            for k in [k for k in c if k[1] > self.pos]: del c[k]
+        for k in [k for k in self.cache if k[1] > self.pos]: del self.cache[k]
     def add_edit(self, *ops):
         self._forget(); self.edits = self.edits[:self.pos] + [dict(o) for o in ops]; self.pos = len(self.edits)
     def faces(self, p):
@@ -153,23 +152,6 @@ class Project:
         if self.pos: self.pos -= 1; return True
     def redo(self):
         if self.pos < len(self.edits): self.pos += 1; return True
-    def check(self, shape_name=None):
-        f = shape_name or self.shape_list[0]; k = (f, self.pos)
-        if k not in self.exam:
-            self.exam[k] = checks.analyse(self.T, f, self.state(f))
-            for q in [q for q in self.exam if abs(q[1] - self.pos) > 12]: del self.exam[q]
-        return self.exam[k]
-    def look(self, shape_name=None, shown=None):
-        """Problems with what the options of the mod show now (toggles.shown), for the user. The corrections go by check: the pack keeps every piece."""
-        f = shape_name or self.shape_list[0]
-        k = (f, self.pos, shown and shown.key)
-        if k not in self.looks:
-            X = self.state(f); self.looks[k] = checks.only_visible(self.T, X, checks.analyse(self.T, f, X, shown=shown)[0] if shown else self.check(f)[0], shown)
-            for q in list(self.looks)[:-24]: del self.looks[q]
-        return self.looks[k]
-    def known(self, shape_name, shown=None):
-        """Problems of a shape if they were already computed for the current state and options, otherwise None."""
-        return self.looks.get((shape_name, self.pos, shown and shown.key))
 
     # ----- saving: the pack path and the list of edits are enough to redo everything
     def save_project(self, file_path=None):
