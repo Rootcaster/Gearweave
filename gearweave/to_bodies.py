@@ -99,7 +99,6 @@ class ToBodies:
     def _skin_line(self):
         self.l_skin = label('The skin is being adjusted…', 's', False); self.l_skin.hide(); self.skin_wait = QTimer(self); self.skin_wait.setSingleShot(True); self.skin_wait.setInterval(600); self.skin_wait.timeout.connect(self.follow_skin); self.skins_shown = {}       # {shape: (positions of the fabric, its skin)}
         return [self.l_skin]
-    def skin_rests(self): return False       # True: more changes are about to come
     def show_outfit(self, p, message=None): self.skins_shown = {}; super().show_outfit(p, message)
     def _skin(self):
         """Last known skin of this shape, as in the created pack; the plain body until it is known."""
@@ -110,9 +109,9 @@ class ToBodies:
         """Bring the skin up to date without holding back the window. Any other work stops it, and it starts again after a short rest."""
         if not self.p or self.closing or self.pages.currentWidget() is not self.p_outfit or not self.computed or self.computed[0] is not self.p: self.l_skin.hide(); return       # nothing on screen yet: refresh() calls again
         f, X = self.shape_name(), self.X; r = self.skins_shown.get(f)
-        if self.busy or self.skin_job or self.stroke or self.computed[1] != f or self.skin_rests(): self.skin_wait.start(); return
+        if self.busy or self.skin_job or self.move_job or self.awaiting or self.stroke or self.computed[1] != f or self.skin_rests(): self.skin_wait.start(); return
         exact = bool(r) and r[0] is X       # the outfit at rest is up to date: an animation, which uncovers more, needs the skin of the pack
-        if exact and (self.moving is None or self.exact): self.l_skin.hide(); return
+        if exact and (self.moving is None or self.exact or self.rough): self.l_skin.hide(); self.move_wait.start(); return       # follow_moves() calls again
         p, s = self.p, self.p.frozen(); self.l_skin.show(); t = self.skin_job = Job(lambda d: geo.interruptible(d.tick, lambda: worn.worn_skin(s, f, X, False) if exact else project.skin_view(s, f, X)), True)
         def ended(skin=None):
             self.skin_job = None
@@ -128,7 +127,4 @@ class ToBodies:
     def stop_skin(self):
         """Give way to other work. Returns what must be over before it starts: both use the same outfit."""
         if self.skin_job: self.skin_job.cancelled = True; self.skin_wait.start()
-        return self.skin_job
-    def after_skin(self, f):
-        """The same work, once the skin has stopped."""
-        t = self.stop_skin(); return (lambda d: (t.wait(), f(d))[1]) if t else f
+        return self.skin_job or super().stop_skin()
