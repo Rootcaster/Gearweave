@@ -6,6 +6,8 @@ Patch notes in English, French and German: [releases](https://github.com/Rootcas
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-29
+
 ### Added
 
 - History, on the left of the workshop: click a step to go back to it, or to restore it.
@@ -101,7 +103,8 @@ Patch notes in English, French and German: [releases](https://github.com/Rootcas
 - Search by name with icons, and matching set in one click.
 - Removal of pieces, and eraser: the skin of the body comes back below.
 
-[Unreleased]: https://github.com/Rootcaster/Gearweave/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Rootcaster/Gearweave/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Rootcaster/Gearweave/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Rootcaster/Gearweave/releases/tag/v0.2.0
 [0.1.0-alpha.8]: https://github.com/Rootcaster/Gearweave/releases/tag/v0.1.0-alpha.8
 [0.1.0-alpha.7]: https://github.com/Rootcaster/Gearweave/releases/tag/v0.1.0-alpha.7
