@@ -8,7 +8,7 @@ def _arguments():
     p.add_argument('--convert', nargs='+', metavar='NAME', help='names of the clothes, in the language of the program: convert without opening the window'); p.add_argument('--search', metavar='TEXT', help='list the clothes whose name contains this text'); p.add_argument('--output', metavar='PMP', help='new pack to create (never overwrites)')
     p.add_argument('--body', help='new body, for example YAB+ or TBSE'); p.add_argument('--chest', help='chest sizes, comma separated'); p.add_argument('--legs', help='sizes of the legs, comma separated'); p.add_argument('--hands'); p.add_argument('--feet'); p.add_argument('--list-bodies', action='store_true', help='show the installed bodies and their sizes'); p.add_argument('--add-body', metavar='PMP', help='read a body that is not installed')
     p.add_argument('--prepare', action='store_true', help='read the installed bodies'); p.add_argument('--mods', help='Penumbra mod folder'); p.add_argument('--game', help='game folder')
-    p.add_argument('--lang', choices=('en', 'fr', 'de')); p.add_argument('--self-test', action='store_true', help='check that the program is complete'); p.add_argument('--log', help='write messages to this file')
+    p.add_argument('--lang', choices=('en', 'fr', 'de')); p.add_argument('--try-display', type=int, help=argparse.SUPPRESS); p.add_argument('--self-test', action='store_true', help='check that the program is complete'); p.add_argument('--log', help='write messages to this file')
     return p.parse_args()
 
 
@@ -24,10 +24,13 @@ def main():
     a = _arguments()
     if a.log: sys.stdout = sys.stderr = open(a.log, 'w', encoding='utf-8', buffering=1)
     if a.log: import faulthandler; faulthandler.enable(sys.stderr)                               # leave a trace after a hard crash
+    if a.try_display: from gearweave import gl_linux; return gl_linux.try_display(a.try_display)
     if hasattr(os, 'nice'): os.nice(5)
     from gearweave import config, language
     language.choose(a.lang or config.read_data().get('language') or language.system_language())
-    if a.self_test: from gearweave.self_check import self_check; return self_check()
+    if a.self_test:
+        from gearweave import gl_linux; from gearweave.self_check import self_check
+        gl_linux.choose(); return self_check()
     if a.prepare or a.convert or a.list_bodies or a.add_body or a.search:
         from gearweave import bodies, game, known_bodies
         try:
@@ -55,6 +58,8 @@ def main():
         except (ValueError, OSError) as e: print(e, file=sys.stderr); return 1
         return 0
     if a.lang: config.remember(language=a.lang)
+    from gearweave import gl_linux
+    if not gl_linux.choose(): return gl_linux.explain(a.lang)
     from gearweave.interface import main as open_project
     return open_project(lang=a.lang)
 
