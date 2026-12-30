@@ -6,6 +6,7 @@ Patch notes in English, French and German: [releases](https://github.com/Rootcas
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-30
 
 ### Fixed
 
@@ -121,7 +122,8 @@ Patch notes in English, French and German: [releases](https://github.com/Rootcas
 - Search by name with icons, and matching set in one click.
 - Removal of pieces, and eraser: the skin of the body comes back below.
 
-[Unreleased]: https://github.com/Rootcaster/Gearweave/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/Rootcaster/Gearweave/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/Rootcaster/Gearweave/releases/tag/v0.3.2
 [0.3.1]: https://github.com/Rootcaster/Gearweave/releases/tag/v0.3.1
 [0.3.0]: https://github.com/Rootcaster/Gearweave/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Rootcaster/Gearweave/releases/tag/v0.2.0
